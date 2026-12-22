@@ -1,0 +1,38 @@
+# Binaries & bundled engines (distributed via GitHub Releases, not Git)
+/app/
+/vendor/
+*.exe
+*.dll
+*.zip
+*.tar
+*.tar.gz
+*.tar.xz
+*.tar.bz2
+*.7z
+*.part
+*.tmp
+*.bak
+*.dmp
+*.log
+
+# Large downloaded/generated third-party archives
+/Redistribution/Upstream/
+/Redistribution/ffmpeg-corresponding-source/
+/Redistribution/Diskbound-third-party-sources.zip
+/Redistribution/__pycache__/
+__pycache__/
+*.pyc
+
+# Local chat reference & private backups
+CODEX-CHAT-REFERENCE.md
+GITHUB-RELEASE.md
+Diskbound - Complete backup.zip
+Diskbound-Windows-preview.zip
+Diskbound-Setup.exe
+
+# Windows / IDE clutter
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.vs/
