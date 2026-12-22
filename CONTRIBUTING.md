@@ -5,7 +5,7 @@ Thank you for helping improve Diskbound Workspace!
 ## Build from source (Windows 10/11 x64)
 Requirements:
 - .NET Framework 4.8 (built into Windows 10/11)
-- Local `app/` third-party runtime dependencies (extract from the matching Windows preview release ZIP if building locally)
+- Local `app/` third-party runtime dependencies (installed via `Diskbound-Setup.exe` from the `v0.1.0` Release, copying the installed folder contents into `app/`)
 
 ```powershell
 # Compile app/Diskbound.exe

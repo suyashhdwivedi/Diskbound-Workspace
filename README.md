@@ -1,6 +1,6 @@
 ﻿# Diskbound Workspace v0.1.0 · Windows x64
 
-Extract the ZIP before opening `DiskboundSetup.exe` (or `app/Diskbound.exe` directly). Keep all app files and subfolders together. `DiskboundSetup.exe` is a native Windows installer (no console window or admin password needed) that checks the Microsoft Visual C++ x64 runtime, installs into your local Programs folder, creates Start menu and Desktop shortcuts, registers Open with for 70 file types, and registers a clean uninstaller in Windows Settings → Apps. (`Install.cmd` remains available as an optional script installer.) Requires Windows 10/11 x64 and .NET Framework 4.8.
+Run `Diskbound-Setup.exe` from the [Releases page](https://github.com/suyashhdwivedi/Diskbound-Workspace/releases) to install Diskbound Workspace (no ZIP extraction, console window, or admin password needed). The installer checks the Microsoft Visual C++ x64 runtime (`14.52.37029.0+`), installs into your local Programs folder, creates Start menu and Desktop shortcuts, registers Open with for 70 file types, and adds a clean uninstaller in Windows Settings → Apps. For source or portable builds, keep all `app/` files and subfolders together and launch `app/Diskbound.exe` directly (`Install.cmd` remains available as an optional script installer). Requires Windows 10/11 x64 and .NET Framework 4.8.
 
 Diskbound starts maximized within the monitor work area. Use the restore button for a floating window. The plus beside the tabs opens files (Ctrl+O). Right-click it, press Ctrl+N or choose a new document, workbook or presentation from Home. Choose an unused local filename. Ctrl+S saves to the current file. The arrow beside Save opens Save As. The built-in editors and PDF tools work without Microsoft Office or Adobe software.
 
@@ -67,7 +67,7 @@ Choose one target for the batch. Mix video and audio to extract audio, or start 
 - Document targets run locally via the Diskbound Document Engine (macros disabled, isolated temp profile) and Windows OCR: **PDF** → `DOCX`, `DOCX (OCR)`, `ODT`, `TXT`; **DOCX/ODT/DOC/RTF** → editable Word/ODT/RTF, layout-preserving `PDF`, `TXT`; **XLSX/ODS/XLS** → editable `XLSX`/`ODS`, `PDF`, `CSV`; **PPTX/ODP/PPT/PPS/PPSX** → editable `PPTX`/`ODP`, `PDF`; **ODG** → `PDF`. Always review complex layouts, columns, tables, formulas and OCR output in the copy before replacing originals.
 - Compact, Balanced and High are encoding presets, with no guarantee of a smaller file. Change folder sets one destination for all outputs. By default each copy goes beside its source. Existing names get a numeric suffix. Click a saved result to locate it. Cancellation keeps completed files and removes the current temporary output.
 
-The app launches the included local FFmpeg build for media. Keep app/ffmpeg with the other application files. Build and license information is in app/ffmpeg/NOTICE.txt. This is a local test package. Corresponding source for the third-party binaries is outside this backup.
+The app launches the included local FFmpeg build for media. Keep `app/ffmpeg` with the other application files. Build and license information is in `app/ffmpeg/NOTICE.txt`. Corresponding source for bundled third-party engines is published in `Diskbound-third-party-sources.zip` on the Releases page.
 
 ## Format coverage and gaps
 
@@ -97,7 +97,7 @@ Save changes in DOCX, XLSX or PPTX, then choose Print layout to open a separate 
 
 Diskbound uses bundled LibreOffice 26.8.3.1 locally with a separate temporary profile and macros disabled. Fonts, print areas, page breaks and unsupported objects can differ from Microsoft Office. Password-protected input may fail. Rendered PDFs stay in temporary storage until normal exit. A crash can leave temporary files. Only open documents you trust. This renderer is not a security sandbox.
 
-The Windows package also includes Magick.NET Q8 x64 and resvg 0.51.0. See app/licenses and app/office for notices. Extract to a short path and keep all folders together. The backup contains Diskbound source and bundled runtimes, excluding upstream source trees.
+The Windows package also includes Magick.NET Q8 x64 and resvg 0.51.0. See `app/licenses` and `app/office` for notices. Keep all application folders together.
 
 ### Office recovery and compatibility
 
