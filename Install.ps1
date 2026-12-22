@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 # The x64 qpdf package was built with the 14.52 runtime.
 $registry = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine','Registry64')
 $runtime = $registry.OpenSubKey('SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64')
-if (-not $runtime -or $runtime.GetValue('Installed') -ne 1 -or [version]($runtime.GetValue('Version').TrimStart('v')) -lt [version]'14.52.37029.0') {
+if (-not $runtime -or $runtime.GetValue('Installed') -ne 1 -or [version]($runtime.GetValue('Version').TrimStart('v')) -lt [version]'14.52.37025.0') {
     throw 'Install or update the Microsoft Visual C++ x64 Redistributable from https://aka.ms/vc14/vc_redist.x64.exe and then run Install.cmd again.'
 }
 $folder=Join-Path $env:LOCALAPPDATA 'Programs/Diskbound'
