@@ -1,4 +1,6 @@
-﻿# Diskbound Workspace • Windows redistribution audit
+﻿# Diskbound Workspace • Windows redistribution audit (historical baseline)
+
+> **Superseded:** This is the earlier baseline audit recorded before the MIT license, minimal FFmpeg build, VLC plugin pruning, VC++ runtime check, and full corresponding-source archive were completed. See `Current.md` for the current `v0.1.0` status.
 
 **Hold both ZIPs from public distribution.** This technical review assumes a free public Windows download. Distribution territories, distributor license agreements and private supplier materials were unavailable. Legal clearance remains open.
 
