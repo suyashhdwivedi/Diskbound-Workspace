@@ -20,7 +20,7 @@ using Microsoft.Win32;
 
 // Single-file native WPF GUI installer (supports appended SFX ZIP payload OR side-by-side app\ folder).
 static class SetupApp {
- static readonly Version MinVcRuntime=new Version(14,52,37029,0);
+ static readonly Version MinVcRuntime=new Version(14,52,37025,0);
  static readonly byte[] Magic=Encoding.ASCII.GetBytes("DBPKG001");
  static readonly Regex VcDllPattern=new Regex(@"^(vcruntime|msvcp|vccorlib|concrt)140.*\.dll$",RegexOptions.IgnoreCase);
  static readonly string[] Extensions={
@@ -139,7 +139,7 @@ static class SetupApp {
    u.SetValue("Publisher","Diskbound Workspace (MIT License)");
    u.SetValue("DisplayIcon",exe+",0");
    u.SetValue("InstallLocation",installDir);
-   u.SetValue("DisplayVersion","0.1-preview");
+   u.SetValue("DisplayVersion","0.1.0");
    u.SetValue("UninstallString","\""+uninstExe+"\" --uninstall");
    u.SetValue("NoModify",1,RegistryValueKind.DWord);
    u.SetValue("NoRepair",1,RegistryValueKind.DWord);
@@ -232,7 +232,6 @@ static class SetupApp {
   readonly TextBox pathBox=new TextBox();
   readonly CheckBox chkStart=new CheckBox{Content="Create Start menu shortcut",IsChecked=true};
   readonly CheckBox chkDesktop=new CheckBox{Content="Create Desktop shortcut",IsChecked=true};
-  readonly CheckBox chkOpenWith=new CheckBox{Content="Register \"Open with Diskbound\" for 70 file types",IsChecked=true};
   readonly TextBlock vcStatus=new TextBlock();
   readonly Button vcBtn=new Button{Content="Download from Microsoft"};
   readonly Button vcRecheck=new Button{Content="Check again"};
@@ -271,7 +270,7 @@ static class SetupApp {
    DockPanel.SetDock(iconImg,Dock.Left);header.Children.Add(iconImg);
    var titleStack=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
    titleStack.Children.Add(new TextBlock{Text="Diskbound Workspace",FontSize=21,FontWeight=FontWeights.SemiBold,Foreground=new SolidColorBrush(ink)});
-   string modeTag=isFullSfx?"Standalone full installer  •  Windows x64 Preview":"Offline desktop file editor, viewer & converter  •  Windows x64";
+   string modeTag=isFullSfx?"Standalone full installer  •  Windows x64 v0.1.0":"Offline desktop file editor, viewer & converter  •  Windows x64 v0.1.0";
    titleStack.Children.Add(new TextBlock{Text=modeTag,FontSize=12,Foreground=new SolidColorBrush(muted),Margin=new Thickness(0,2,0,0)});
    header.Children.Add(titleStack);
    root.Children.Add(header);
@@ -292,7 +291,7 @@ static class SetupApp {
    pathRow.Children.Add(pathBox);
    optStack.Children.Add(pathRow);
 
-   foreach(var cb in new[]{chkStart,chkDesktop,chkOpenWith}){
+   foreach(var cb in new[]{chkStart,chkDesktop}){
     cb.Foreground=new SolidColorBrush(ink);cb.Margin=new Thickness(0,3,0,3);optStack.Children.Add(cb);
    }
    root.Children.Add(optCard);
@@ -359,16 +358,16 @@ static class SetupApp {
     installBtn.IsEnabled=true;
     if(manual){statusText.Text="Runtime verified — click Install Diskbound to continue.";statusText.Foreground=new SolidColorBrush(okColor);}
    }else{
-    vcStatus.Text="Requires Microsoft Visual C++ x64 Redistributable 14.52.37029.0+ (detected: "+ver+")."+stamp+"\nInstall it from Microsoft, then click Check again.";
+    vcStatus.Text="Requires Microsoft Visual C++ x64 Redistributable 14.52.37025.0+ (detected: "+ver+")."+stamp+"\nInstall it from Microsoft, then click Check again.";
     vcStatus.Foreground=new SolidColorBrush(warnColor);
     vcBtn.Visibility=Visibility.Visible;vcRecheck.Visibility=Visibility.Visible;
     installBtn.IsEnabled=false;
-    if(manual){statusText.Text="Checked at "+DateTime.Now.ToString("HH:mm:ss")+" — still "+ver+" (need 14.52.37029.0+).";statusText.Foreground=new SolidColorBrush(warnColor);}
+    if(manual){statusText.Text="Checked at "+DateTime.Now.ToString("HH:mm:ss")+" — still "+ver+" (need 14.52.37025.0+).";statusText.Foreground=new SolidColorBrush(warnColor);}
    }
   }
 
   void SetInputsEnabled(bool enabled){
-   installBtn.IsEnabled=enabled;pathBox.IsEnabled=enabled;chkStart.IsEnabled=enabled;chkDesktop.IsEnabled=enabled;chkOpenWith.IsEnabled=enabled;
+   installBtn.IsEnabled=enabled;pathBox.IsEnabled=enabled;chkStart.IsEnabled=enabled;chkDesktop.IsEnabled=enabled;
   }
 
   async Task StartInstall(){
@@ -387,7 +386,7 @@ static class SetupApp {
     catch{}
    }
 
-   bool doStart=chkStart.IsChecked==true,doDesk=chkDesktop.IsChecked==true,doOpenWith=chkOpenWith.IsChecked==true;
+   bool doStart=chkStart.IsChecked==true,doDesk=chkDesktop.IsChecked==true;
    SetInputsEnabled(false);
    statusText.Foreground=new SolidColorBrush(muted);
    cts=new CancellationTokenSource();
@@ -430,7 +429,7 @@ static class SetupApp {
       string iconFile=Path.Combine(destDir,"Diskbound.ico");
       if(doStart)CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Diskbound Workspace.lnk"),targetExe,iconFile,destDir,"Diskbound Workspace");
       if(doDesk)CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"Diskbound Workspace.lnk"),targetExe,iconFile,destDir,"Diskbound Workspace");
-      RegisterApp(destDir,targetExe,doOpenWith);
+      RegisterApp(destDir,targetExe,false);
       RefreshShellIcons(destDir,targetExe);
      },token);
     }else{
@@ -460,7 +459,7 @@ static class SetupApp {
       string iconFile=Path.Combine(destDir,"Diskbound.ico");
       if(doStart)CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Diskbound Workspace.lnk"),targetExe,iconFile,destDir,"Diskbound Workspace");
       if(doDesk)CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"Diskbound Workspace.lnk"),targetExe,iconFile,destDir,"Diskbound Workspace");
-      RegisterApp(destDir,targetExe,doOpenWith);
+      RegisterApp(destDir,targetExe,false);
       RefreshShellIcons(destDir,targetExe);
      },token);
     }
