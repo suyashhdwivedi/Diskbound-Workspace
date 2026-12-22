@@ -1,7 +1,7 @@
 # Security Policy
 
-## Preview notice
-Diskbound Workspace is currently a **preview** release for local Windows evaluation:
+## Security notes
+Diskbound Workspace `v0.1.0` processes files locally on Windows 10/11 x64:
 - Open only files you trust. The bundled document renderer (LibreOffice, macros disabled) is not a security sandbox.
 - Both `Diskbound-Setup.exe` and `Diskbound.exe` are currently unsigned; verify SHA-256 checksums against `Redistribution/SHA256SUMS.txt` on the GitHub Release page.
 - Archive extraction (`ZIP` / `CBZ`) blocks path traversal (`../`) and caps extraction size.
