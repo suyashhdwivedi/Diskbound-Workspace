@@ -14,7 +14,7 @@ Last verified: **2026-12-22** (`check.ps1` exit code `0`).
 | **PDFium 161.0.8218** | BSD / wrapper MIT | ✅ Notices included | `app/LICENSE`, `app/PDFium-LICENSE.txt`, `app/licenses/pdfium.txt`, `Sources.txt`. |
 | **qpdf 12.4.4** | Apache 2.0 | ✅ Notices included | `app/qpdf/LICENSE.txt`, `app/qpdf/NOTICE.txt`. |
 | **resvg 0.51.0** | MIT / Apache 2.0 | ✅ Notices included | `resvg-LICENSE-MIT.txt`, `resvg-LICENSE-APACHE.txt`, `resvg-dependencies.txt`. |
-| **MS VC++ x64 runtime** | Microsoft prereq | ✅ Resolved | 18 DLLs excluded from `Diskbound-Windows-preview.zip` and `Install.ps1`. Installer checks for VC++ x64 `>= 14.52.37029.0`. |
+| **MS VC++ x64 runtime** | Microsoft prereq | ✅ Resolved | 18 DLLs excluded from `Diskbound-Setup.exe` and `Diskbound-Windows-preview.zip`. Installer checks for VC++ x64 `>= 14.52.37025.0`. |
 | **Diagnostics & hygiene** | — | ✅ Resolved | 6 stale `.dmp` files and 12 `.part` files (322.04 MB) removed. `0` dumps / `0` runtime DLLs in release ZIP. |
 
 ## Rebuilt release artifacts
@@ -25,6 +25,6 @@ Last verified: **2026-12-22** (`check.ps1` exit code `0`).
 
 ## Non-code items outside automated checks
 
-1. **Clean Windows machine install test**: Run `Install.cmd` on a fresh Windows 10/11 x64 VM/PC with VC++ x64 `>= 14.52.37029.0` to verify no hidden DLL dependencies.
-2. **Patent & legal review**: H.264/HEVC/AAC patent exposure depends on distribution territory and use; no open-source build can waive third-party patents. Confirm ownership/reuse rights for brand artwork and bundled test media before public GitHub launch.
+1. **Clean Windows machine install test**: Run `Diskbound-Setup.exe` on a fresh Windows 10/11 x64 VM/PC with VC++ x64 `>= 14.52.37025.0` to verify no hidden DLL dependencies.
+2. **Patent & legal review**: H.264/HEVC/AAC patent exposure depends on distribution territory and use; no open-source build can waive third-party patents.
 3. **GitHub Releases upload**: Host `Diskbound-third-party-sources.zip` right beside `Diskbound-Setup.exe` and `Diskbound-Windows-preview.zip` on the same release page so GPL/LGPL/MPL source access is equivalent and free.
