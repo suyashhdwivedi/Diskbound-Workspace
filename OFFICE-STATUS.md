@@ -23,7 +23,7 @@ Use Home or Ctrl+N to create local DOCX, XLSX and widescreen PPTX files. Each ro
 
 ## Verification
 
-Run Build.ps1 followed by check.ps1 on Windows x64. The test uses synthetic Office XML fixtures, a local MP4 and generated images and PDFs. It checks saved XML, positions in the slide list, spreadsheet updates, video controls and restoration. A passing test does not establish compatibility with Microsoft Office. Check representative full documents before relying on this preview.
+Run Build.ps1 followed by check.ps1 on Windows x64. The test uses synthetic Office XML fixtures, a local MP4 and generated images and PDFs. It checks saved XML, positions in the slide list, spreadsheet updates, video controls and restoration. A passing test does not establish compatibility with Microsoft Office. Check representative full documents before relying on edited copies.
 
 Reference guides used to group feature areas include [Word](https://support.microsoft.com/en-us/word/), [Excel](https://support.microsoft.com/en-us/excel/) and [PowerPoint](https://support.microsoft.com/en-us/powerpoint/).
 
