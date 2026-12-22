@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="1024" height="1024" role="img" aria-label="Diskbound">
+<defs><linearGradient id="g0" x2="32%" y2="100%"><stop stop-color="#927AFF"/><stop offset="1" stop-color="#4D20DF"/></linearGradient>
+<linearGradient id="g1" x2="32%" y2="100%"><stop stop-color="#2F087E"/><stop offset="1" stop-color="#3812A5"/></linearGradient>
+<linearGradient id="g2" x2="32%" y2="100%"><stop stop-color="#E6D5FF"/><stop offset="1" stop-color="#BC91FF"/></linearGradient></defs>
+<path fill-rule="evenodd" fill="url(#g0)" d="M3 2 H16 C24.1 2 30 8.1 30 16 C30 23.9 24.1 30 16 30 H3 Z M10 9 V23 H15 C19.5 23 22 19.9 22 16 C22 12.1 19.5 9 15 9 Z"/>
+<path fill-rule="evenodd" fill="url(#g1)" d="M3 18 L11.5 29.98 H3 Z"/>
+<path fill-rule="evenodd" fill="url(#g2)" d="M3 18 L10.5 23.8 Q11.5 24.6 11.5 26 V30 Q10 30 8.8 28 Z"/>
+</svg>

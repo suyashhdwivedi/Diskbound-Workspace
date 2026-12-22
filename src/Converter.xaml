@@ -1,0 +1,56 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Convert files" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent" Width="632" Height="552" FontFamily="Segoe UI" FontSize="13" Foreground="{DynamicResource Ink}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" AllowDrop="True" UseLayoutRounding="True">
+ <Border Name="Card" Margin="12" Background="{DynamicResource Bar}" BorderBrush="{DynamicResource Hover}" BorderThickness="1" CornerRadius="14">
+ <Grid>
+  <Grid.RowDefinitions>
+   <RowDefinition Height="46"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <Border Name="CaptionBar" Background="{DynamicResource Surface}" CornerRadius="13,13,0,0">
+   <DockPanel>
+    <Button Name="Dismiss" Style="{DynamicResource Glyph}" DockPanel.Dock="Right" ToolTip="Close (Esc)" Content="&#xE8BB;" Width="36" Margin="4,5,6,5"/>
+    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8AB;" FontSize="17" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="19,1,10,0"/>
+    <TextBlock Text="Convert files" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+   </DockPanel>
+  </Border>
+  <DockPanel Grid.Row="1" Margin="17,12,15,9">
+   <Button DockPanel.Dock="Right" Name="Choose" Background="{DynamicResource Hover}" Padding="12,6">
+    <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE710;" Margin="0,3,7,0"/><TextBlock Text="Add files"/></StackPanel>
+   </Button>
+   <Button DockPanel.Dock="Right" Name="Clear" Content="Clear" Foreground="{DynamicResource Muted}" Margin="3,2,8,2"/>
+   <Button DockPanel.Dock="Right" Name="AddQueue" Content="Add queue" Visibility="Collapsed"/>
+   <TextBlock Name="Count" VerticalAlignment="Center" Margin="3,0" FontWeight="SemiBold"/>
+  </DockPanel>
+  <Border Grid.Row="2" Margin="18,0,18,9" Background="{DynamicResource Surface}" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource Hover}" Padding="5">
+   <Grid>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Name="Scrolling"><StackPanel Name="Rows"/></ScrollViewer>
+    <StackPanel Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
+     <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="27" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center"/>
+     <TextBlock Text="Drop documents, images, video or audio here" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="15" Margin="0,10,0,4"/>
+     <TextBlock Text="Choose one output format for the entire batch." Foreground="{DynamicResource Muted}" HorizontalAlignment="Center"/>
+    </StackPanel>
+   </Grid>
+  </Border>
+  <StackPanel Grid.Row="3" Margin="18,0,18,16">
+   <StackPanel Name="Options">
+    <Grid Margin="0,3,0,0">
+     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
+     <StackPanel><TextBlock Text="Convert to" Margin="3,0,0,6" FontWeight="SemiBold"/><ComboBox Name="Target" Height="33"/></StackPanel>
+     <StackPanel Grid.Column="2"><TextBlock Text="Quality" Margin="3,0,0,6" FontWeight="SemiBold"/><ComboBox Name="Preset" Height="33"/></StackPanel>
+    </Grid>
+    <TextBlock Name="Hint" Margin="3,6,0,10" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+    <DockPanel Margin="0,0,0,7">
+     <Button Name="Location" DockPanel.Dock="Right" Content="Change folder…" Background="{DynamicResource Hover}" Padding="10,5"/>
+     <Button Name="ResetFolder" DockPanel.Dock="Right" Content="Reset" Visibility="Collapsed"/>
+     <TextBlock Text="Save in" Margin="3,0,12,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     <TextBlock Name="Folder" Text="Each source folder" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+    </DockPanel>
+   </StackPanel>
+   <Grid Margin="2,4,2,12" Height="4" Name="Track"><Border Background="{DynamicResource Hover}" CornerRadius="2"/><Border Name="Fill" Background="{DynamicResource Accent}" CornerRadius="2" HorizontalAlignment="Left" Width="0"/></Grid>
+   <DockPanel LastChildFill="True">
+    <Button Name="Go" DockPanel.Dock="Right" Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentInk}" Content="Convert" Padding="17,8" MinWidth="104" FontWeight="SemiBold"/>
+    <Button Name="ShowFolder" DockPanel.Dock="Right" Visibility="Collapsed" Content="Show file" Margin="0,2,9,2"/>
+    <TextBlock Name="Message" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12" Margin="3,0,7,0"/>
+   </DockPanel>
+  </StackPanel>
+ </Grid>
+ </Border>
+</Window>
