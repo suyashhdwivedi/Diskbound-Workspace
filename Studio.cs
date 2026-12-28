@@ -12,6 +12,8 @@ using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using System.Web.Script.Serialization;
 
+[assembly: System.Reflection.AssemblyVersion("0.1.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.1.0")]
 [assembly: System.Reflection.AssemblyTitle("Diskbound")]
 [assembly: System.Reflection.AssemblyProduct("Diskbound Workspace")]
 
@@ -63,10 +65,10 @@ partial class Studio {
   pages=Find<ListBox>("Pages");
   preview=Find<Image>("Preview");
   view=Find<ScrollViewer>("View");
-  tabs.SelectionChanged+=(s,e)=>Switch();
-  pages.SelectionChanged+=(s,e)=>{if(!switching)Display();};
+  tabs.SelectionChanged+=(s,e)=>{if(e.OriginalSource==tabs)Switch();};
+  pages.SelectionChanged+=(s,e)=>{if(e.OriginalSource==pages&&!switching)Display();};
   Bind("OfficePdf",PreviewLayout);
-  Bind("OfficeTools",()=>{active.InDesk=!active.InDesk;Display();});
+  Bind("OfficeTools",()=>{active.InDesk=!active.InDesk;Display();if(active.InDesk)Reveal(active.Desk);});
   Bind("Add",Choose);Bind("Browse",Choose);Bind("Append",()=>Pick(true));
   Bind("Up",()=>Move(-1));Bind("Down",()=>Move(1));Bind("Remove",()=>Move(0));
   Bind("Edit",()=>{editing=!editing;tool=null;Layout();if(editing)Reveal(Find<WrapPanel>("Tools"));});
@@ -123,7 +125,8 @@ partial class Studio {
    {"Combine all tabs into PDF",()=>Save("pdf",false,true)},{"Export text (.txt)",SaveText},{"Add pages from files",()=>Pick(true)},{"Duplicate page",Duplicate},{"Copy image",CopyImage},
    {"Show in File Explorer",()=>Process.Start("explorer.exe","/select,\""+Current.FileName+"\"")},{"Close tab",CloseTab}}));
   Bind("Cancel",()=>{if(worker!=null && !worker.HasExited){cancelled=true;worker.Kill();}});
-  window.Closed+=(s,e)=>{foreach(Document doc in tabs.Items){if(doc.Video!=null)doc.Video.Dispose();if(doc.Desk!=null)doc.Desk.ClearDraft();}LocalRender.Close();};
+  window.Loaded+=(s,e)=>WarmPreview();
+  window.Closed+=(s,e)=>{EndPreviews();foreach(Document doc in tabs.Items){if(doc.Video!=null)doc.Video.Dispose();if(doc.Desk!=null)doc.Desk.ClearDraft();}LocalRender.Close();};
   window.Closing+=(s,e)=>{if(worker!=null){e.Cancel=true;Status("Finish or cancel the export before closing.");return;}
    if(argsTesting)return;
    if(tabs.Items.Cast<Document>().Any(d=>(d.Desk!=null && d.Desk.Dirty) || d.Changed || d.Items.Any(p=>p.HasEdits||p.Turns!=0)))e.Cancel=MessageBox.Show(window,"Close the workspace and discard working edits? Exported copies will be kept.","Diskbound",MessageBoxButton.OKCancel)!=MessageBoxResult.OK;};
@@ -228,6 +231,7 @@ partial class Studio {
   loading=true;
   var target=append?active:null;
   try{
+   foreach(var candidate in paths)FileSafety.Local(candidate);
    var media=paths.Where(Player.Supports).Select(Path.GetFullPath).ToArray();
    if(media.Length>0){
     if(append)throw new IOException("Open videos separately using Open.");
@@ -251,7 +255,7 @@ partial class Studio {
     var doc=target??new Document{Name=Path.GetFileName(path)};
     int first=doc.Items.Count;
     if(ArchiveDesk.Supports(path)&&target==null){
-     var arch=new ArchiveDesk(path);
+     var arch=new ArchiveDesk(path,await Task.Run(()=>ArchiveDesk.Prepare(path)));
      doc.Archive=arch;doc.SourcePath=path;Remember(path);
      Find<Grid>("Workspaces").Children.Add(arch);
      tabs.Items.Add(doc);
@@ -259,7 +263,7 @@ partial class Studio {
      continue;
     }
     if(BookDesk.Supports(path)&&target==null){
-     var book=new BookDesk(path);
+     var book=new BookDesk(await Task.Run(()=>BookDesk.Prepare(path)));
      doc.Book=book;doc.SourcePath=path;Remember(path);
      Find<Grid>("Workspaces").Children.Add(book);
      tabs.Items.Add(doc);
@@ -267,7 +271,7 @@ partial class Studio {
      continue;
     }
     if(TextDesk.Supports(path)&&target==null){
-     var editor=new TextDesk(path,p=>{doc.SourcePath=p;doc.Name=Path.GetFileName(p);Remember(p);if(active==doc)Layout();});
+     var editor=new TextDesk(path,p=>{doc.SourcePath=p;doc.Name=Path.GetFileName(p);Remember(p);if(active==doc)Layout();},await Task.Run(()=>TextDesk.Prepare(path)));
      editor.InUse=p=>tabs.Items.Cast<Document>().Any(t=>t!=doc&&string.Equals(t.SourcePath,p,StringComparison.OrdinalIgnoreCase));
      doc.Text=editor;doc.SourcePath=path;Remember(path);
      Find<Grid>("Workspaces").Children.Add(editor);
@@ -276,17 +280,18 @@ partial class Studio {
      continue;
     }
     if(Office.Supports(path)){
-     var office=await Task.Run(()=>Office.Open(path));
-     doc.Items.AddRange(office);
-     if(target==null){
-      doc.Desk=new OfficeDesk(path,p=>SavedOffice(doc,p));
+     if(target!=null)doc.Items.AddRange(await Task.Run(()=>Office.Open(path)));
+     else{
+      var prepared=await Task.Run(()=>OfficeDesk.Prepare(path));
+      doc.Items.AddRange(prepared.Pages);
+      doc.Desk=new OfficeDesk(path,p=>SavedOffice(doc,p),prepared);
       doc.Desk.InUse=p=>tabs.Items.Cast<Document>().Any(t=>t!=doc&&string.Equals(t.SourcePath,p,StringComparison.OrdinalIgnoreCase));
       Find<Grid>("Workspaces").Children.Add(doc.Desk);
       doc.InDesk=true;
      }
     }else if(DocumentEngine.Supports(ext)){
      var rendered=await Task.Run(()=>DocumentEngine.Layout(path));
-     int count=Pdf.Count(rendered);
+     int count=await Task.Run(()=>Pdf.Count(rendered));
      for(int i=0;i<count;i++)doc.Items.Add(new Page{FileName=rendered,Index=i});
     }else if(ext==".pdf"){
      var pdf=await Task.Run(()=>Pdf.Count(path));
@@ -297,7 +302,7 @@ partial class Studio {
     }else doc.Items.Add(new Page{FileName=path,Index=-1});
     if(doc.Items.Count==0)throw new IOException("The PDF has no pages.");
     if(target==null){doc.SourcePath=path;Remember(path);tabs.Items.Add(doc);if(raw==paths.Last()){tabs.SelectedItem=doc;tabs.ScrollIntoView(doc);}}
-    else{sidebarVisible=true;target.Changed=true;pages.Items.Refresh();pages.SelectedIndex=first;Display();}
+    else{sidebarVisible=true;target.Changed=true;RefreshPages(first);}
    }
   }catch(Exception ex){Status(ex.Message);if(Current==null&&!argsTesting)MessageBox.Show(window,ex.Message,"Could not open file",MessageBoxButton.OK,MessageBoxImage.Information);}
   finally{loading=false;if(active==null && tabs.Items.Count>0)tabs.SelectedIndex=0;}
@@ -328,6 +333,9 @@ partial class Studio {
   if(active!=null)pages.SelectedIndex=active.Selected;
   Find<TextBox>("Note").Clear();Find<TextBox>("Query").Clear();
   switching=false;editing=Current!=null && Current.Index>=0;Display();
+  SurfaceFade.Show(Find<TextBlock>("Title"),animated,.75,150);
+  var selectedTab=active==null?null:tabs.ItemContainerGenerator.ContainerFromItem(active) as ListBoxItem;
+  if(selectedTab!=null)SurfaceFade.Show(selectedTab,animated,.78,140);
   if(active==null){DisplayHistory();Reveal(Find<ScrollViewer>("Empty"));}
   else if(active.Desk!=null)Reveal(active.Desk);
   else if(active.Text!=null)Reveal(active.Text);
@@ -344,10 +352,15 @@ partial class Studio {
   if(i<0)return;
   bool selected=target==active;
   if(target.Desk!=null)target.Desk.ClearDraft();
+  foreach(var item in target.Items)Forget(item);
+  if(selected&&tabs.Items.Count>1)tabs.SelectedIndex=i+1<tabs.Items.Count?i+1:i-1;
   tabs.Items.RemoveAt(i);
   if(target.Desk!=null)Find<Grid>("Workspaces").Children.Remove(target.Desk);
+  if(target.Text!=null)Find<Grid>("Workspaces").Children.Remove(target.Text);
+  if(target.Book!=null)Find<Grid>("Workspaces").Children.Remove(target.Book);
+  if(target.Archive!=null)Find<Grid>("Workspaces").Children.Remove(target.Archive);
   if(target.Video!=null){target.Video.Dispose();Find<Grid>("Workspaces").Children.Remove(target.Video);}
-  if(selected && tabs.Items.Count>0)tabs.SelectedIndex=Math.Min(i,tabs.Items.Count-1);
+
  }
  void Duplicate(){
   sidebarVisible=true;
@@ -355,7 +368,7 @@ partial class Studio {
   active.Changed=true;
   active.Items.Insert(pages.SelectedIndex+1,new Page{FileName=p.FileName,Index=p.Index,Frame=p.Frame,OfficeText=p.OfficeText,Section=p.Section,Turns=p.Turns,Edits=new List<Edit>(p.Edits)});
   int next=pages.SelectedIndex+1;
-  pages.Items.Refresh();pages.SelectedIndex=next;Display();
+  RefreshPages(next);
  }
  void Move(int delta){
   if(Current==null || loading)return;
@@ -364,10 +377,13 @@ partial class Studio {
   var item=Current;
   active.Changed=true;
   active.Items.RemoveAt(i);
-  if(delta!=0)active.Items.Insert(i+delta,item);
-  pages.Items.Refresh();
-  pages.SelectedIndex=Math.Min(i+delta,pages.Items.Count-1);
-  pages.ScrollIntoView(Current);
+  if(delta!=0)active.Items.Insert(i+delta,item);else Forget(item);
+  RefreshPages(Math.Min(i+delta,pages.Items.Count-1));
+ }
+ void RefreshPages(int index){
+  switching=true;
+  try{pages.Items.Refresh();pages.SelectedIndex=index;pages.ScrollIntoView(Current);}
+  finally{switching=false;}
   Display();
  }
  void SetZoom(double value){autoFit=false;zoom=Math.Max(.05,Math.Min(5,value));Resize();}
@@ -376,26 +392,11 @@ partial class Studio {
   if(image==null)return;
   if(autoFit)zoom=Math.Max(.01,Math.Min(Current!=null && Current.Index<0?1:5,Math.Min((view.ActualWidth-36)/image.PixelWidth,(view.ActualHeight-36)/image.PixelHeight)));
   var board=Find<Grid>("Board");
-  board.Width=image.PixelWidth*zoom;board.Height=image.PixelHeight*zoom;
+  double width=image.PixelWidth*zoom,height=image.PixelHeight*zoom;
+  if(board.Width!=width)board.Width=width;
+  if(board.Height!=height)board.Height=height;
   Find<TextBlock>("Percent").Text=Math.Round(zoom*100)+"%";
   if(zoom>=.05)Find<Slider>("Scale").Value=zoom*100;
- }
- async Task<BitmapSource> PreviewPage(Page page){
-  if(page.Index<0)return await Task.Run(()=>page.Render(1600));
-  var info=new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location,"--preview"){UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true,CreateNoWindow=true};
-  using(var process=Process.Start(info))
-  using(var buffer=new MemoryStream()){
-   var json=new JavaScriptSerializer().Serialize(page);
-   process.StandardInput.WriteLine(Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json)));
-   process.StandardInput.Close();
-   await process.StandardOutput.BaseStream.CopyToAsync(buffer);
-   await Task.Run(()=>process.WaitForExit());
-   if(process.ExitCode!=0)throw new Exception("PDF preview unavailable.");
-   buffer.Position=0;
-   var frame=BitmapFrame.Create(buffer,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
-   frame.Freeze();
-   return frame;
-  }
  }
  bool sidebarVisible;
  int textRequest;
@@ -491,6 +492,7 @@ partial class Studio {
  async void Display(){
   StopAnimation();
   int version=++revision;
+  if(pendingPreview!=null)pendingPreview.Cancel();
   var page=Current;
   tool=null;anchor=null;Find<System.Windows.Shapes.Polyline>("Stroke").Points.Clear();Show("Outline",false);
   preview.Source=null;autoFit=true;view.ScrollToHome();
@@ -498,9 +500,14 @@ partial class Studio {
   if(page==null){Status("Ready   ·   Files stay on this device");return;}
   Status("Opening "+page);
   try{
-   var bitmap=await PreviewPage(page);
+   var request=new System.Threading.CancellationTokenSource();
+   pendingPreview=request;
+   BitmapSource bitmap;
+   try{bitmap=await PreviewPage(page,request.Token);}
+   finally{if(pendingPreview==request)pendingPreview=null;request.Dispose();}
    if(version!=revision)return;
-   preview.Source=bitmap;Resize();if(animated&&SystemParameters.ClientAreaAnimation)preview.BeginAnimation(UIElement.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(.5,1,TimeSpan.FromMilliseconds(135)){FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop});
+   preview.Source=bitmap;Resize();
+   SurfaceFade.Show(preview,animated,.64,175);
    string detail=page.OfficeText!=null?"Text preview   ·   "+page.Section:page.Index>=0?(pages.Items.Count==1?"1 page":pages.Items.Count+" pages"):bitmap.PixelWidth+" × "+bitmap.PixelHeight;
    Status(Path.GetExtension(page.FileName).TrimStart('.').ToUpperInvariant()+"     |     "+detail+"     |     "+(new FileInfo(page.FileName).Length/1024.0).ToString("N1")+" KB");
   }catch(Exception ex){if(version==revision)Status("Could not open file. "+ex.Message);}
@@ -588,6 +595,7 @@ partial class Studio {
   var info=new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location,"--export"){UseShellExecute=false,RedirectStandardInput=true,RedirectStandardError=true,CreateNoWindow=true};
   try{
    worker=Process.Start(info);
+   using(var limits=new WorkerLimits(worker,3600)){
    Button("Cancel").Visibility=Visibility.Visible;
    Status("Exporting…");
    string json=new JavaScriptSerializer().Serialize(items);
@@ -600,6 +608,7 @@ partial class Studio {
    var errors=worker.StandardError.ReadToEndAsync();
    await Task.Run(()=>worker.WaitForExit());
    if(worker.ExitCode!=0)throw new Exception("Export failed. "+await errors);
+   }
    if(File.Exists(destination))File.Replace(temp,destination,null);else File.Move(temp,destination);
   }finally{
    if(worker!=null)worker.Dispose();
@@ -609,22 +618,11 @@ partial class Studio {
  }
  static string Read(){return System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(Console.ReadLine()));}
  [STAThread] static int Main(string[] args){
+  AppDomain.CurrentDomain.SetData("REGEX_DEFAULT_MATCH_TIMEOUT",TimeSpan.FromSeconds(2));
   
+  if(args.Length==1 && args[0]=="--preview")return PreviewWorker.Serve();
   var app=new Application();
   if(args.Length>1 && args[0]=="--test")app.DispatcherUnhandledException+=(s,e)=>{File.WriteAllText(Path.Combine(args[1],"error.txt"),e.Exception.ToString());e.Handled=true;app.Shutdown(2);};
-  if(args.Length>0 && args[0]=="--preview"){
-   app.Startup+=async(s,e)=>{
-    try{
-     var page=new JavaScriptSerializer().Deserialize<Page>(Read());
-     using(var buffer=new MemoryStream()){
-      Export.Encode(await page.Render(1600),buffer,new PngBitmapEncoder());
-      using(var output=Console.OpenStandardOutput())buffer.WriteTo(output);
-     }
-     app.Shutdown(0);
-    }catch{app.Shutdown(1);}
-   };
-   return app.Run();
-  }
   if(args.Length>0 && args[0]=="--export"){
    app.Startup+=async(s,e)=>{
     try{
@@ -642,7 +640,14 @@ partial class Studio {
   catch(Exception ex){MessageBox.Show(ex.GetBaseException().Message,"Diskbound startup failed");return 1;}
   studio.window.Loaded+=async(s,e)=>{
    if(args.Length>0 && args[0]=="--test"){
-    try{await studio.Test(args[1]);studio.window.Close();}
+    try{
+     if(args.Length==3 && args[2]=="--timings")await studio.MeasurePreviews(args[1]);
+     else if(args.Length==3 && args[2]=="--dialogs"){
+      await studio.CaptureOptions(args[1],true);
+      await studio.CaptureOptions(args[1],false);
+     }else await studio.Test(args[1]);
+     studio.window.Close();
+    }
     catch(Exception ex){File.WriteAllText(Path.Combine(args[1],"error.txt"),ex.ToString());app.Shutdown(1);}
    }else{
     studio.StartRecovery();
@@ -679,9 +684,17 @@ partial class Studio {
   if(animated&&SystemParameters.ClientAreaAnimation){
    var move=content.RenderTransform as System.Windows.Media.TranslateTransform;
    if(move==null||content.Margin.Bottom<10||!dialog.AllowsTransparency)throw new Exception("Dialog animation missing or clipped");
-   for(int frame=0;frame<60&&content.Opacity==0;frame++)await Task.Delay(15);
-   if(content.Opacity<=0||content.Opacity>=1||move.Y<=0||move.Y>=10)throw new Exception("No intermediate dialog frame");
-   await Task.Delay(340);
+   // Sample the actual dialog clock at a deterministic time, even on a busy desktop.
+   for(int frame=0;frame<200 && content.Tag==null;frame++)await Task.Delay(15);
+   var intro=content.Tag as System.Windows.Media.Animation.ClockGroup;
+   if(intro==null)throw new Exception("Dialog did not start its transition");
+   intro.Controller.Pause();
+   await Task.Delay(40);
+   intro.Controller.SeekAlignedToLastTick(TimeSpan.FromMilliseconds(120),System.Windows.Media.Animation.TimeSeekOrigin.BeginTime);
+   await Task.Delay(40);
+   if(content.Opacity<=0||content.Opacity>=1||move.Y<=0||move.Y>=10)throw new Exception("Incorrect dialog midpoint: "+content.Opacity+" / "+move.Y+" / "+intro.CurrentTime);
+   intro.Controller.Resume();
+   for(int frame=0;frame<200 && (move.Y!=0||content.Opacity!=1);frame++)await Task.Delay(15);
    if(move.Y!=0)throw new Exception("Dialog position did not settle");
   }
   if(content.Opacity!=1)throw new Exception("Dialog animation did not settle");
@@ -704,6 +717,14 @@ partial class Studio {
   if(resized.PixelWidth!=300)throw new Exception("Compression dimensions");
   await CaptureOptions(dir,true);
   await CaptureOptions(dir,false);
+  bool oldMotion=animated;
+  animated=false;
+  try{
+   var still=Options(true,false);
+   var card=(FrameworkElement)still.Content;
+   if(card.Opacity!=1 || card.HasAnimatedProperties)throw new Exception("Reduced motion dialog");
+   still.Close();
+  }finally{animated=oldMotion;}
   var original=active;
   Add(new[]{Path.Combine(dir,"test.png")});
   await Capture(dir,"two-tabs");
@@ -957,6 +978,7 @@ partial class Studio {
  }
  async Task Test(string dir){
   await CheckMaximize();
+  await CheckPreviewSafety(dir);
   await TestSuite(dir);
   string photo=Path.Combine(dir,"test.png"),pdf=Path.Combine(dir,"book.pdf");
   var first=new Page{FileName=photo,Index=-1};

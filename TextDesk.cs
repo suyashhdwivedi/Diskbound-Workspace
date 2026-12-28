@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
@@ -56,15 +56,21 @@ sealed class TextDesk : UserControl {
  char delimiter;
  int lastFind;
 
- public TextDesk(string file,Action<string> saved){
+ internal static Tuple<DateTime,string> Prepare(string file){
+  using(var input=File.OpenRead(file)){
+   if(input.Length>25*1024*1024)throw new IOException("Text editor limit is 25 MB.");
+   var stamp=File.GetLastWriteTimeUtc(file);
+   using(var reader=new StreamReader(input,DetectEncoding(file)))return Tuple.Create(stamp,reader.ReadToEnd());
+  }
+ }
+ public TextDesk(string file,Action<string> saved):this(file,saved,Prepare(file)){}
+ internal TextDesk(string file,Action<string> saved,Tuple<DateTime,string> data){
   path=Path.GetFullPath(file);
   ext=Path.GetExtension(path).ToLowerInvariant();
   onSaved=saved;
   delimiter=ext==".tsv"?'\t':',';
-  stamp=File.GetLastWriteTimeUtc(path);
-  long size=new FileInfo(path).Length;
-  if(size>25*1024*1024)throw new IOException("Text editor limit is 25 MB.");
-  string initial=File.ReadAllText(path,DetectEncoding(path));
+  stamp=data.Item1;
+  string initial=data.Item2;
 
   SetResourceReference(BackgroundProperty,"Surface");
   SetResourceReference(ForegroundProperty,"Ink");
@@ -177,7 +183,7 @@ sealed class TextDesk : UserControl {
  }
  void MarkDirty(){dirty=true;}
  void ToggleWrap(){editor.TextWrapping=editor.TextWrapping==TextWrapping.Wrap?TextWrapping.NoWrap:TextWrapping.Wrap;UpdateStatus();}
- void ToggleFind(){findBar.Visibility=findBar.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;if(findBar.Visibility==Visibility.Visible){findBox.Focus();findBox.SelectAll();}}
+ void ToggleFind(){findBar.Visibility=findBar.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;if(findBar.Visibility==Visibility.Visible){SurfaceFade.Show(findBar,Equals(TryFindResource("Motion"),true),.72,145);findBox.Focus();findBox.SelectAll();}}
  void ToggleMarkdown(){
   inPreview=!inPreview;
   if(inPreview){mdView.Document=RenderMarkdown(editor.Text);mdView.Visibility=Visibility.Visible;editor.Visibility=Visibility.Collapsed;}
@@ -249,7 +255,17 @@ sealed class TextDesk : UserControl {
   string q=findBox.Text;if(string.IsNullOrEmpty(q))return;
   var opts=matchCase.IsChecked==true?RegexOptions.None:RegexOptions.IgnoreCase;
   int count=0;
-  string updated=Regex.Replace(editor.Text,Regex.Escape(q),m=>{count++;return replaceBox.Text;},opts);
+  string replacement=replaceBox.Text,updated;
+  int originalLength=editor.Text.Length;
+  if(q.Length>4096||replacement.Length>65536){status.Text="Shorten the search or replacement text.";return;}
+  try{
+   updated=Regex.Replace(editor.Text,Regex.Escape(q),m=>{
+    if(++count>1000000||(long)originalLength+(long)count*(replacement.Length-q.Length)>26000000)
+     throw new InvalidOperationException("Result too large. Narrow the search.");
+    return replacement;
+   },opts,TimeSpan.FromSeconds(2));
+  }catch(RegexMatchTimeoutException){status.Text="Search timed out. Narrow the search.";return;}
+   catch(InvalidOperationException error){status.Text=error.Message;return;}
   if(count>0)editor.Text=updated;
   status.Text="Replacements: "+count+".";
  }
@@ -355,7 +371,7 @@ sealed class TextDesk : UserControl {
  // --- XML helpers (XXE-safe) ---
  static XDocument ParseSafeXml(string input){
   using(var sr=new StringReader(input))
-  using(var xr=XmlReader.Create(sr,new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null}))
+  using(var xr=XmlReader.Create(sr,new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=16000000}))
    return XDocument.Load(xr,LoadOptions.PreserveWhitespace);
  }
  bool ValidateXml(bool showOk){

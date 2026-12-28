@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Media.Imaging;
@@ -52,7 +52,9 @@ class Page {
   if(OfficeText!=null)image=Office.Render(this);
   else if(Index<0&&Modern.Handles(FileName))image=Modern.Read(FileName,Frame);
   else if(Index<0){
+   FileSafety.Limit(FileName,256L*1048576);
    using(var input=File.OpenRead(FileName)){
+    FileSafety.Raster(input);
     var bmp=new BitmapImage();
     bmp.BeginInit(); bmp.StreamSource=input; bmp.CacheOption=BitmapCacheOption.OnLoad;
     

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.IO;
 using System.Diagnostics;
@@ -122,7 +122,9 @@ static class Conversion {
     log.AppendLine(e.Data.Length>1000?e.Data.Substring(0,1000):e.Data);
    };
    token.ThrowIfCancellationRequested();
+   start.EnvironmentVariables.Remove("FFREPORT");
    process.Start();
+   using(var limits=new WorkerLimits(process,3600))
    try{
     using(token.Register(()=>{try{if(!process.HasExited)process.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}})){
      process.BeginErrorReadLine();

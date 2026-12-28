@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -43,10 +43,10 @@ static class Pdf {
  [DllImport(Lib)] static extern int FPDFBitmap_GetStride(IntPtr bmp);
  [DllImport(Lib)] static extern void FPDF_RenderPageBitmap(IntPtr bmp,IntPtr page,int x,int y,int w,int h,int rotate,int flags);
  public static int Count(string file){
-  lock(gate)using(var input=new Input(File.ReadAllBytes(file)))return FPDF_GetPageCount(input.Doc);
+  lock(gate)using(var input=new Input(FileSafety.PdfBytes(file))){int pages=FPDF_GetPageCount(input.Doc);if(pages<1||pages>10000)throw new IOException("PDF page limit exceeded or invalid document.");return pages;}
  }
  public static System.Windows.Media.Imaging.BitmapSource Render(Page p,int size){
-  lock(gate)using(var input=new Input(File.ReadAllBytes(p.FileName))){
+  lock(gate)using(var input=new Input(FileSafety.PdfBytes(p.FileName))){
    var page=FPDF_LoadPage(input.Doc,p.Index);
    if(page==IntPtr.Zero)throw new IOException("Unable to load PDF page.");
    try{
@@ -79,7 +79,7 @@ static class Pdf {
       if(input!=null)input.Dispose();
       input=null;
       file=page.FileName;
-      input=new Input(File.ReadAllBytes(file));
+      input=new Input(FileSafety.PdfBytes(file));
      }
      output.AppendLine(ReadPage(input,page.Index));
     }
@@ -89,7 +89,7 @@ static class Pdf {
  }
  public static string Text(Page item){
   lock(gate){
-   using(var input=new Input(File.ReadAllBytes(item.FileName)))return ReadPage(input,item.Index);
+   using(var input=new Input(FileSafety.PdfBytes(item.FileName)))return ReadPage(input,item.Index);
   }
  }
  static string ReadPage(Input input,int index){
@@ -121,7 +121,7 @@ static class Pdf {
       input=new Input(memory.ToArray());
      }
     }else if(!files.TryGetValue(p.FileName,out input)){
-     input=new Input(File.ReadAllBytes(p.FileName));
+     input=new Input(FileSafety.PdfBytes(p.FileName));
      files.Add(p.FileName,input);
     }
     try{

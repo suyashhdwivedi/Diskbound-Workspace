@@ -156,8 +156,16 @@ partial class Studio {
         };
         window.Closed+=(sender,args)=>timer.Stop();
         timer.Start();
+        ReviewDrafts(window,false);
+    }
+    void ReviewDrafts(Window owner,bool manual) {
         var folder=OfficeDesk.RecoveryFolder;
-        if (!Directory.Exists(folder)) return;
+        bool found=false;
+        if(manual && !Directory.Exists(folder)){
+            MessageBox.Show(owner,"No closed Office drafts to review.","Recovery");
+            return;
+        }
+        if (!Directory.Exists(folder)||(File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0) return;
         try {
             foreach (string file in Directory.GetFiles(folder).Where(Office.Supports)) {
                 string name=Path.GetFileNameWithoutExtension(file);
@@ -165,10 +173,13 @@ partial class Studio {
                 Guid id;
                 if (separator<0 || !Guid.TryParseExact(name.Substring(separator+1),"N",out id)) continue;
                 try {
+                    if((File.GetAttributes(file)&FileAttributes.ReparsePoint)!=0 ||
+                       (File.Exists(file+".lock")&&(File.GetAttributes(file+".lock")&FileAttributes.ReparsePoint)!=0))continue;
                     using (File.Open(file+".lock",FileMode.OpenOrCreate,FileAccess.Write,FileShare.None)) {
                         if (!File.Exists(file)) continue;
                         string label=name.Substring(0,separator)+Path.GetExtension(file);
-                        var answer=MessageBox.Show(window,"Recover "+label+" from "+File.GetLastWriteTime(file).ToString("g")+"?\n\nYes saves a separate copy. No discards the draft. Cancel keeps it for next launch.","Recover Office edits",MessageBoxButton.YesNoCancel,MessageBoxImage.Question,MessageBoxResult.Cancel);
+                        found=true;
+                        var answer=MessageBox.Show(owner,"Recover "+label+" from "+File.GetLastWriteTime(file).ToString("g")+"?\n\nYes saves a separate copy. No lets you discard the draft after confirmation. Cancel keeps it for next launch.","Recover Office edits",MessageBoxButton.YesNoCancel,MessageBoxImage.Question,MessageBoxResult.Cancel);
                         if (answer==MessageBoxResult.Cancel) continue;
                         if (answer==MessageBoxResult.Yes) {
                             var dialog=new Microsoft.Win32.SaveFileDialog {
@@ -176,20 +187,27 @@ partial class Studio {
                                 InitialDirectory=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
                                 Filter="Recovered document|*"+Path.GetExtension(file),OverwritePrompt=false
                             };
-                            if (dialog.ShowDialog(window)!=true) continue;
+                            if (dialog.ShowDialog(owner)!=true) continue;
                             if (!string.Equals(Path.GetExtension(dialog.FileName),Path.GetExtension(file),StringComparison.OrdinalIgnoreCase)||File.Exists(dialog.FileName)) {
-                                MessageBox.Show(window,"Choose a new filename with the original extension next time. The recovery copy was kept.");
+                                MessageBox.Show(owner,"Choose a new filename with the original extension next time. The recovery copy was kept.");
                                 continue;
                             }
                             File.Copy(file,dialog.FileName,false);
                             Remember(dialog.FileName);
                         }
+                        if(answer==MessageBoxResult.No &&
+                           MessageBox.Show(owner,"Permanently discard the recovery copy of "+label+"? Your original document will stay on disk.",
+                            "Discard recovery copy",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes) continue;
                         File.Delete(file);
                     }
                     File.Delete(file+".lock");
                 } catch (IOException ex) { if ((ex.HResult & 65535)!=32) Status(ex.Message); }
             }
-        } catch (Exception error) { Status("Recovery unavailable. "+error.Message); }
+            if(manual && !found) MessageBox.Show(owner,"No closed Office drafts to review.","Recovery");
+        } catch (Exception error) {
+            if(manual)MessageBox.Show(owner,error.Message,"Recovery unavailable");
+            else Status("Recovery unavailable. "+error.Message);
+        }
     }
 }
 

@@ -13,7 +13,8 @@ set -euo pipefail
 ROOT="$(pwd)"
 FF_VERSION="9.0.2"
 FF_ARCHIVE="$ROOT/Redistribution/Upstream/FFmpeg.tar.xz"
-WORK="$ROOT/vendor/ffmpeg-build"
+mkdir -p "$ROOT/vendor"
+WORK="$(mktemp -d "$ROOT/vendor/ffmpeg-build.XXXXXXXX")"
 STAGE_SRC="$ROOT/Redistribution/ffmpeg-corresponding-source"
 OUT_DIR="$ROOT/app/ffmpeg"
 
@@ -29,48 +30,26 @@ fi
 
 mkdir -p "$WORK" "$STAGE_SRC" "$OUT_DIR"
 
-echo "==> Installing minimal MSYS2 UCRT64 build dependencies..."
-pacman -S --needed --noconfirm \
-  mingw-w64-ucrt-x86_64-gcc \
-  mingw-w64-ucrt-x86_64-make \
-  mingw-w64-ucrt-x86_64-pkgconf \
-  mingw-w64-ucrt-x86_64-nasm \
-  mingw-w64-ucrt-x86_64-x264 \
-  mingw-w64-ucrt-x86_64-libvpx \
-  mingw-w64-ucrt-x86_64-opus \
-  mingw-w64-ucrt-x86_64-lame \
-  mingw-w64-ucrt-x86_64-libvorbis \
-  mingw-w64-ucrt-x86_64-libogg \
-  mingw-w64-ucrt-x86_64-dav1d \
-  mingw-w64-ucrt-x86_64-zlib
-
-echo "==> Recording exact installed package versions..."
-pacman -Q \
-  mingw-w64-ucrt-x86_64-gcc \
-  mingw-w64-ucrt-x86_64-x264 \
-  mingw-w64-ucrt-x86_64-libvpx \
-  mingw-w64-ucrt-x86_64-opus \
-  mingw-w64-ucrt-x86_64-lame \
-  mingw-w64-ucrt-x86_64-libvorbis \
-  mingw-w64-ucrt-x86_64-libogg \
-  mingw-w64-ucrt-x86_64-dav1d \
-  mingw-w64-ucrt-x86_64-mpg123 \
-  mingw-w64-ucrt-x86_64-zlib \
-  > "$STAGE_SRC/msys2-packages.txt"
-
+# Use the recorded UCRT64 dependencies without changing the host installation.
+while read -r package version; do
+  actual="$(pacman -Q "$package" | cut -d" " -f2)"
+  if [[ "$actual" != "$version" ]]; then
+    echo "Expected $package $version, found $actual" >&2
+    exit 1
+  fi
+done < <(tr -d '\r' < "$STAGE_SRC/msys2-packages.txt")
 echo "==> Staging FFmpeg tarball and this build script..."
 cp -f "$FF_ARCHIVE" "$STAGE_SRC/ffmpeg-${FF_VERSION}.tar.xz"
 cp -f "$0" "$STAGE_SRC/build-ffmpeg-msys2.sh"
 
 echo "==> Extracting FFmpeg..."
-rm -rf "$WORK/src"
 mkdir -p "$WORK/src"
 tar -xf "$FF_ARCHIVE" -C "$WORK/src" --strip-components=1
 
 cd "$WORK/src"
 echo "==> Configuring minimal static GPLv3 FFmpeg..."
 ./configure \
-  --prefix="$WORK/install" \
+  --prefix=/diskbound \
   --enable-gpl \
   --enable-version3 \
   --enable-static \
@@ -93,13 +72,12 @@ echo "==> Configuring minimal static GPLv3 FFmpeg..."
   --enable-zlib
 
 echo "==> Building FFmpeg (using $(nproc) jobs)..."
-make -j"$(nproc)"
-make install
+make -j10 ffmpeg.exe
 
-cp -f "$WORK/install/bin/ffmpeg.exe" "$OUT_DIR/ffmpeg.exe"
+cp -f "$WORK/src/ffmpeg.exe" "$OUT_DIR/ffmpeg.exe"
 "$OUT_DIR/ffmpeg.exe" -version > "$OUT_DIR/BUILD.txt"
 "$OUT_DIR/ffmpeg.exe" -buildconf >> "$OUT_DIR/BUILD.txt"
-sha256sum "$OUT_DIR/ffmpeg.exe" > "$STAGE_SRC/ffmpeg.exe.sha256"
+(cd "$OUT_DIR" && sha256sum ffmpeg.exe) > "$STAGE_SRC/ffmpeg.exe.sha256"
 cp -f "$WORK/src/COPYING.GPLv3" "$OUT_DIR/COPYING.txt"
 
 cat > "$OUT_DIR/NOTICE.txt" <<'EOF'
@@ -109,9 +87,7 @@ Executable: FFmpeg minimal static GPLv3 build (Diskbound MSYS2 UCRT64 build).
 Enabled external libraries: libx264, libvpx, libopus, libmp3lame (with libmpg123), libvorbis, libogg, libdav1d, zlib.
 Build configuration and version: BUILD.txt
 License: GNU General Public License version 3 or later (COPYING.txt).
-Corresponding source and build script: Redistribution/ffmpeg-corresponding-source/
-(Collect the exact MSYS2 MINGW-packages source tarballs for the versions listed in msys2-packages.txt before public release.)
+The release companion Diskbound-third-party-sources.zip contains the FFmpeg sources,
+codec sources, dependency versions and build recipe under ffmpeg-corresponding-source/.
 EOF
-
-echo "==> Done. New ffmpeg.exe written to $OUT_DIR/ffmpeg.exe"
-echo "==> Next: archive the exact matching source tarballs for msys2-packages.txt into $STAGE_SRC/ and run check.ps1."
+echo "Done. Check the output with check.ps1 and rebuild the source companion."

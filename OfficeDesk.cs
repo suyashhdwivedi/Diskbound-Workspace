@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.IO.Compression;
 using System.Xml.Linq;
@@ -15,7 +15,7 @@ sealed partial class OfficeDesk:UserControl {
  string path; readonly string ext;
  readonly bool sheet,word;
  DateTime stamp;
- readonly Dictionary<string,XDocument> parts=new Dictionary<string,XDocument>();
+ readonly Dictionary<string,XDocument> parts;
  readonly HashSet<string> removedParts=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
  readonly HashSet<string> changed=new HashSet<string>();
  readonly ListBox list=new ListBox{Width=265,BorderThickness=new Thickness(0)};
@@ -24,7 +24,7 @@ sealed partial class OfficeDesk:UserControl {
  readonly TextBox find=new TextBox{Width=132},replace=new TextBox{Width=110};
  readonly WrapPanel row=new WrapPanel(),tools=new WrapPanel();
  readonly Action<string> open;
- class Item : System.ComponentModel.INotifyPropertyChanged {
+ internal class Item : System.ComponentModel.INotifyPropertyChanged {
   public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
   public string Summary {get{return ToString();}}
   public void Update(){if(PropertyChanged!=null)PropertyChanged(this,new System.ComponentModel.PropertyChangedEventArgs("Summary"));}
@@ -33,21 +33,43 @@ sealed partial class OfficeDesk:UserControl {
   public bool Locked;
   public override string ToString(){return Label+"    "+Value.Replace("\n"," ").Substring(0,Math.Min(Value.Length,65));}
  }
- readonly List<Item> entries=new List<Item>();
+ readonly List<Item> entries;
  Item current;
  bool loading;
  public bool Dirty{get{return changed.Count>0;}}
  new static string Name(XElement e){return e.Name.LocalName;}
  static XElement Child(XElement e,string key){return e.Elements().FirstOrDefault(x=>Name(x)==key);}
  static string Text(XElement e){return string.Concat(e.Descendants().Where(x=>Name(x)=="t").Select(x=>x.Value));}
- void LoadParts(){
+ // Prepare plain XML data off the UI thread. Only WPF controls are created on the dispatcher.
+ internal sealed class Prepared {
+  internal readonly Dictionary<string,XDocument> Parts=new Dictionary<string,XDocument>();
+  internal readonly List<Item> Entries=new List<Item>();
+  internal List<Page> Pages;
+  internal DateTime Stamp;
+ }
+ internal static Prepared Prepare(string path,bool withPages=true){
+  string ext=Path.GetExtension(path).ToLowerInvariant();
+  bool sheet=ext==".xlsx",word=ext==".docx";
+  var result=new Prepared();
+  var parts=result.Parts;
+  var entries=result.Entries;
+  FileSafety.Limit(path,256L*1048576);
   using(var z=ZipFile.OpenRead(path)){
+   result.Stamp=File.GetLastWriteTimeUtc(path);
+   FileSafety.OfficePackage(z,ext);
+   Func<ZipArchiveEntry,XDocument> readPart=entry=>{
+    if(entry==null)throw new InvalidDataException("Missing Office document content.");
+    XDocument xml;
+    if(!parts.TryGetValue(entry.FullName,out xml))parts.Add(entry.FullName,xml=Office.Read(entry));
+    return xml;
+   };
+   if(withPages)result.Pages=Office.Pages(path,z,readPart);
    if(sheet)foreach(string key in new[]{"xl/styles.xml","xl/workbook.xml"})if(z.GetEntry(key)!=null)parts.Add(key,Office.Read(z.GetEntry(key)));
    var strings=z.GetEntry("xl/sharedStrings.xml");
-   var shared=strings==null?new string[0]:Office.Read(strings).Descendants().Where(x=>Name(x)=="si").Select(Text).ToArray();
+   var shared=strings==null?new string[0]:readPart(strings).Descendants().Where(x=>Name(x)=="si").Select(Text).ToArray();
    string pattern=word?@"^word/document\.xml$":sheet?@"^xl/worksheets/sheet\d+\.xml$":@"^ppt/slides/slide\d+\.xml$";
    foreach(var entry in z.Entries.Where(x=>Regex.IsMatch(x.FullName,pattern)).OrderBy(x=>word?0:int.Parse(Regex.Match(x.Name,@"\d+").Value))){
-    var doc=Office.Read(entry);parts.Add(entry.FullName,doc);
+    var doc=readPart(entry);
     string label=word?"Text ":(sheet?"Sheet ":"Slide ")+Regex.Match(entry.Name,@"\d+").Value+"   ·   ";
     int i=0;
     foreach(var n in doc.Descendants().Where(x=>Name(x)==(sheet?"c":"t") && (sheet || x.Ancestors().Any(a=>Name(a)=="p")))){
@@ -63,17 +85,21 @@ sealed partial class OfficeDesk:UserControl {
      entries.Add(item);
     }
    }
+   // Shared strings are only an input to the editor, not an editable part.
+   parts.Remove("xl/sharedStrings.xml");
   }
+  return result;
  }
  Button Tool(Panel p,string name,Action action){
   var b=new Button{Content=name,MinHeight=32};
   b.Click+=(s,e)=>{try{action();}catch(Exception ex){status.Text=ex.Message;}};
   p.Children.Add(b);return b;
  }
- public OfficeDesk(string file,Action<string> add){
-  path=file;open=add;stamp=File.GetLastWriteTimeUtc(path);ext=Path.GetExtension(path).ToLowerInvariant();
+ public OfficeDesk(string file,Action<string> add):this(file,add,Prepare(file,false)){}
+ internal OfficeDesk(string file,Action<string> add,Prepared prepared){
+  path=file;open=add;stamp=prepared.Stamp;ext=Path.GetExtension(path).ToLowerInvariant();
   sheet=ext==".xlsx";word=ext==".docx";
-  LoadParts();
+  parts=prepared.Parts;entries=prepared.Entries;
   Visibility=Visibility.Collapsed;
   SetResourceReference(BackgroundProperty,"Surface");SetResourceReference(ForegroundProperty,"Ink");
   var root=new DockPanel{Margin=new Thickness(10,3,10,8)};Content=root;

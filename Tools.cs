@@ -34,7 +34,7 @@ partial class Studio {
    tools.Add("Scan image or PDF with OCR",InspectText);
    tools.Add("Create searchable PDF",()=>Save("ocr"));
    tools.Add("Protect PDF with password…",Protect);
-   tools.Add("Redact area",()=>{editing=true;Layout();SelectTool("Redact");Status("Drag over sensitive text. Export a new PDF to apply permanent pixel redaction.");});
+   tools.Add("Redact area",()=>{editing=true;Layout();SelectTool("Redact");Status("Drag over sensitive areas and export a new PDF. Check every page and metadata before sharing. The original stays unchanged.");});
    tools.Add("Compress a copy",Compress);
    tools.Add("Export text",SaveText);
   }
@@ -85,8 +85,9 @@ partial class Studio {
    RedirectStandardInput=true,RedirectStandardError=true,UseShellExecute=false,CreateNoWindow=true};
   string temp=destination+"."+Guid.NewGuid().ToString("N")+".tmp";
   try{
-   using(var process=Process.Start(info)){
-    var errors=process.StandardError.ReadToEndAsync();
+   using(var process=Process.Start(info))
+  using(var limits=new WorkerLimits(process,120)){
+    var errors=process.StandardError.BaseStream.CopyToAsync(Stream.Null);
     var lines=new[]{source,"--encrypt",password,password,"256","--",temp};
     byte[] payload=System.Text.Encoding.UTF8.GetBytes(string.Join("\n",lines)+"\n");
     process.StandardInput.BaseStream.Write(payload,0,payload.Length);

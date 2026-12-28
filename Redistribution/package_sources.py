@@ -9,7 +9,7 @@ ff_src = root / "ffmpeg-corresponding-source"
 
 files = sorted(
     p for p in list(up.rglob("*")) + list(ff_src.rglob("*"))
-    if p.is_file() and not p.name.endswith((".part", ".tmp"))
+    if p.is_file() and not p.name.endswith((".part", ".tmp", ".retry"))
 )
 manifest = []
 dest = root / "Diskbound-third-party-sources.zip"
@@ -31,16 +31,18 @@ with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
         "build-ffmpeg-msys2.sh",
         "fetch-vlc-9.py",
         "fetch-ffmpeg-deps.py",
+        "msys_sources.py",
         "crates.py",
         "vlc.py",
     ]:
         fp = root / rel
-        if fp.exists():
-            z.write(fp, rel)
+        manifest.append(f"{hashlib.sha256(fp.read_bytes()).hexdigest().upper()}  {rel}")
+        z.write(fp, rel)
     z.writestr("SHA256SUMS", "\n".join(manifest) + "\n")
 
 with zipfile.ZipFile(tmp) as z:
-    assert z.testzip() is None
+    if z.testzip() or len(manifest) + 1 != len(z.namelist()):
+        raise RuntimeError("Incomplete source ZIP")
 
 os.replace(tmp, dest)
 print(f"Packaged {len(files)} source files -> {dest.name} ({dest.stat().st_size / (1024*1024):.1f} MB)")

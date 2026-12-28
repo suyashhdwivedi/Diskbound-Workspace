@@ -1,30 +1,16 @@
-# Current package status
+# Diskbound Workspace 0.1.1 distribution notes
 
-Last verified: **2026-12-22** (`check.ps1` exit code `0`).
+Diskbound's original code is MIT licensed. Third-party licenses, patent considerations and publisher signing are independent. This inventory records packaging work and does not certify legal clearance.
 
-## Technical licensing status: Complete
+| Component | Terms and evidence |
+| --- | --- |
+| FFmpeg 9.0.2 | Separate local executable, GPL v3 or later. See ffmpeg/BUILD.txt, COPYING.txt and NOTICE.txt. The source companion contains the build script, version list, upstream archives and MSYS2 package recipes with detached signatures under ffmpeg-corresponding-source. |
+| LibreOffice 26.8.3.1 | MPL 2.0 and additional terms in office/license.txt, LICENSE.html, NOTICE and CREDITS.fodt. See the companion for core, dictionaries and help. |
+| LibVLC 3.0.24 | LGPL 2.1 family and module-specific terms. See bundled notices and VLC-dependencies.csv for the upstream records. |
+| PDFium 162.0.8230.0 | BSD-3-Clause with additional component notices and MIT wrapper. See PDFium-LICENSE.txt and licenses/pdfium.txt. |
+| qpdf 12.4.4 | Apache-2.0 and included notices. |
+| resvg 0.51.0 | Apache-2.0 OR MIT, with crate details in resvg-dependencies.txt. |
+| Magick.NET 15.1.2 | Apache-2.0 wrapper. See separate ImageMagick and delegate notices, Magick-sources.csv and MAGICK-RELINKING.md. |
+| Microsoft runtime | Obtain the Visual C++ x64 runtime from Microsoft. The installer checks for 14.52.37025.0 or newer. This is a configured prerequisite, not an independently determined minimum. |
 
-| Component | License | Status | Evidence |
-| --- | --- | --- | --- |
-| **Diskbound original code** | MIT | ✅ Resolved | `LICENSE`, `app/licenses/Diskbound-MIT.txt` |
-| **FFmpeg 9.0.2** | GPLv3 (static minimal) | ✅ Resolved | Rebuilt via MSYS2 `UCRT64` (`100.54 → 38.68 MB`). **9/9** external runtime dependency source tarballs + `ffmpeg-9.0.2.tar.xz` + `build-ffmpeg-msys2.sh` + `msys2-packages.txt` + `deps.sha256` staged in `Redistribution/ffmpeg-corresponding-source/` and inside `Diskbound-third-party-sources.zip`. |
-| **LibVLC 3.0.24** | GPLv2 / LGPLv2.1 | ✅ Resolved | **27 unused plugins (14.86 MB)** pruned to `vendor/unused/`. **91/127** contrib archives verified (`9/9` previously missing shipped-plugin archives SHA-512 verified). Remaining 36 rows are 18 Windows/DirectX SDK headers + 18 unused/pruned items. |
-| **Magick.NET 15.1.2** | Apache 2.0 + delegates | ✅ Resolved | **38/38** pinned commit tarballs archived in `Upstream/`. Dynamic replacement/relinking guide written in `Redistribution/MAGICK-RELINKING.md`. |
-| **LibreOffice 26.8.3.1** | MPL 2.0 + notices | ✅ Resolved | Core, dictionaries, and help `.tar.xz` archives present. All 3,015 moved files restored. `CREDITS.fodt`, `LICENSE.html`, `license.txt`, `NOTICE` bundled and wired in `About.cs`. |
-| **PDFium 161.0.8218** | BSD / wrapper MIT | ✅ Notices included | `app/LICENSE`, `app/PDFium-LICENSE.txt`, `app/licenses/pdfium.txt`, `Sources.txt`. |
-| **qpdf 12.4.4** | Apache 2.0 | ✅ Notices included | `app/qpdf/LICENSE.txt`, `app/qpdf/NOTICE.txt`. |
-| **resvg 0.51.0** | MIT / Apache 2.0 | ✅ Notices included | `resvg-LICENSE-MIT.txt`, `resvg-LICENSE-APACHE.txt`, `resvg-dependencies.txt`. |
-| **MS VC++ x64 runtime** | Microsoft prereq | ✅ Resolved | 18 DLLs excluded from `Diskbound-Setup.exe` and `Diskbound-Windows-preview.zip`. Installer checks for VC++ x64 `>= 14.52.37025.0`. |
-| **Diagnostics & hygiene** | — | ✅ Resolved | 6 stale `.dmp` files and 12 `.part` files (322.04 MB) removed. `0` dumps / `0` runtime DLLs in release ZIP. |
-
-## Rebuilt release artifacts
-
-- `Diskbound-Windows-preview.zip` — **19,763 entries**, **620.1 MB** (down from 827 MB), integrity verified.
-- `Redistribution/Diskbound-third-party-sources.zip` — **253 source files**, **1,202.9 MB**, integrity verified.
-- Exact SHA-256 digests recorded in `Redistribution/SHA256SUMS.txt`.
-
-## Non-code items outside automated checks
-
-1. **Clean Windows machine install test**: Run `Diskbound-Setup.exe` on a fresh Windows 10/11 x64 VM/PC with VC++ x64 `>= 14.52.37025.0` to verify no hidden DLL dependencies.
-2. **Patent & legal review**: H.264/HEVC/AAC patent exposure depends on distribution territory and use; no open-source build can waive third-party patents.
-3. **GitHub Releases upload**: Host `Diskbound-third-party-sources.zip` right beside `Diskbound-Setup.exe` and `Diskbound-Windows-preview.zip` on the same release page so GPL/LGPL/MPL source access is equivalent and free.
+Distribute Diskbound-third-party-sources.zip beside the corresponding installer. SHA256SUMS inside that archive lists each other member. Preserve notices and access to matching source for past releases. Consult licenses/Sources.txt in the installed directory for upstream links.

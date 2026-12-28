@@ -2,6 +2,7 @@
 from pathlib import Path
 import hashlib
 import os
+import sys
 import re
 import zipfile
 
@@ -14,6 +15,7 @@ TOP_FILES = [
     "Install.cmd",
     "Install.ps1",
     "LICENSE",
+    "SECURITY.md",
     "README.md",
     "OFFICE-STATUS.md",
     "Redistribution/Current.md",
@@ -21,44 +23,37 @@ TOP_FILES = [
 ]
 
 
-def main() -> None:
-    count = 0
-    skipped_runtime = 0
-    skipped_diag = 0
+def app_files():
+    for fp in sorted((ROOT / "app").rglob("*")):
+        if "__pycache__" in fp.parts or fp.suffix.lower() in {".pyc",".pyo"} or not fp.is_file() or fp.suffix.lower() in {".dmp", ".log", ".tmp", ".part"}:
+            continue
+        rel = fp.relative_to(ROOT).as_posix()
+        if not RUNTIME_PAT.fullmatch(rel) and fp.name != "DiskboundPreview.exe":
+            yield fp, rel
+
+def manifest():
+    for path, rel in app_files():
+        with path.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        yield f"{digest}  {rel[4:]}\n"
+
+def main():
+    index = ROOT / "installer/installed-files.sha256"
+    if sys.argv[1:] == ["--manifest"]:
+        index.write_text("".join(manifest()), encoding="utf-8")
+        return
+    if index.read_text(encoding="utf-8") != "".join(manifest()):
+        raise SystemExit("App files changed. Run BuildSetup.ps1 again.")
     with zipfile.ZipFile(TMP, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
         for rel in TOP_FILES:
-            fp = ROOT / rel
-            if fp.is_file():
-                z.write(fp, rel)
-                count += 1
-        app_dir = ROOT / "app"
-        for fp in sorted(app_dir.rglob("*")):
-            if not fp.is_file():
-                continue
-            rel = fp.relative_to(ROOT).as_posix()
-            if fp.suffix.lower() in {".dmp", ".log", ".tmp"}:
-                skipped_diag += 1
-                continue
-            if RUNTIME_PAT.fullmatch(rel):
-                skipped_runtime += 1
-                continue
+            z.write(ROOT / rel, rel)
+        for fp, rel in app_files():
             z.write(fp, rel)
-            count += 1
-
     with zipfile.ZipFile(TMP) as z:
-        assert z.testzip() is None, "ZIP integrity check failed"
-        bad_rt = [n for n in z.namelist() if RUNTIME_PAT.fullmatch(n)]
-        bad_dmp = [n for n in z.namelist() if n.lower().endswith(".dmp")]
-        assert not bad_rt, f"MS runtime DLLs leaked: {bad_rt}"
-        assert not bad_dmp, f"Crash dumps leaked: {bad_dmp}"
-
+        if z.testzip() is not None or any(RUNTIME_PAT.fullmatch(n) for n in z.namelist()):
+            raise SystemExit("Invalid Windows archive")
     os.replace(TMP, DEST)
-    with DEST.open("rb") as f:
-        sha = hashlib.file_digest(f, "sha256").hexdigest().upper()
-    print(f"Rebuilt {DEST.name}: {count} entries, {DEST.stat().st_size/(1024*1024):.1f} MB")
-    print(f"Skipped: {skipped_runtime} MS VC++ runtime DLLs, {skipped_diag} diagnostic files")
-    print(f"SHA-256: {sha}")
-
+    print("Verified", DEST)
 
 if __name__ == "__main__":
     main()

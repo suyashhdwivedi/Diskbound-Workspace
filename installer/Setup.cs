@@ -15,13 +15,15 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
+[assembly: System.Reflection.AssemblyVersion("0.1.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.1.0")]
 [assembly: System.Reflection.AssemblyTitle("Diskbound Setup")]
 [assembly: System.Reflection.AssemblyProduct("Diskbound Workspace Installer")]
 
-// Single-file native WPF GUI installer (supports appended SFX ZIP payload OR side-by-side app\ folder).
+// The standalone installer embeds the ZIP as a managed resource so it can be signed after compilation.
 static class SetupApp {
  static readonly Version MinVcRuntime=new Version(14,52,37025,0);
- static readonly byte[] Magic=Encoding.ASCII.GetBytes("DBPKG001");
+ const string PayloadName="Diskbound.payload.zip";
  static readonly Regex VcDllPattern=new Regex(@"^(vcruntime|msvcp|vccorlib|concrt)140.*\.dll$",RegexOptions.IgnoreCase);
  static readonly string[] Extensions={
   ".zip",".cbz",".epub",".srt",".vtt",".ass",".sub",".psd",".ico",".dng",".cr2",".nef",".arw",".orf",".rw2",".jp2",".qoi",".tga",
@@ -46,50 +48,10 @@ static class SetupApp {
   app.Run(new InstallerWindow());
  }
 
- static bool HasEmbeddedPayload(string exePath,out long offset,out long length){
-  offset=0;length=0;
-  try{
-   using(var fs=new FileStream(exePath,FileMode.Open,FileAccess.Read,FileShare.Read)){
-    if(fs.Length<16)return false;
-    fs.Seek(-16,SeekOrigin.End);
-    var buf=new byte[16];
-    if(fs.Read(buf,0,16)!=16)return false;
-    for(int i=0;i<8;i++)if(buf[8+i]!=Magic[i])return false;
-    long off=BitConverter.ToInt64(buf,0);
-    if(off<=0||off>=fs.Length-16)return false;
-    offset=off;length=fs.Length-16-off;
-    return true;
-   }
-  }catch{return false;}
+ static bool RuntimeReady(object installed,string version){
+  Version parsed;
+  return Convert.ToString(installed)=="1"&&Version.TryParse(version,out parsed)&&parsed>=MinVcRuntime;
  }
-
- sealed class SubStream : Stream {
-  readonly FileStream inner;
-  readonly long start,len;
-  long pos;
-  public SubStream(FileStream s,long offset,long length){inner=s;start=offset;len=length;inner.Seek(start,SeekOrigin.Begin);}
-  public override bool CanRead{get{return true;}}
-  public override bool CanSeek{get{return true;}}
-  public override bool CanWrite{get{return false;}}
-  public override long Length{get{return len;}}
-  public override long Position{get{return pos;}set{Seek(value,SeekOrigin.Begin);}}
-  public override void Flush(){}
-  public override int Read(byte[] buffer,int offset,int count){
-   long rem=len-pos;if(rem<=0)return 0;
-   int toRead=(int)Math.Min(count,rem);
-   inner.Seek(start+pos,SeekOrigin.Begin);
-   int n=inner.Read(buffer,offset,toRead);
-   pos+=n;return n;
-  }
-  public override long Seek(long offset,SeekOrigin origin){
-   long target=origin==SeekOrigin.Begin?offset:origin==SeekOrigin.Current?pos+offset:len+offset;
-   if(target<0)target=0;if(target>len)target=len;
-   pos=target;inner.Seek(start+pos,SeekOrigin.Begin);return pos;
-  }
-  public override void SetLength(long value){throw new NotSupportedException();}
-  public override void Write(byte[] buffer,int offset,int count){throw new NotSupportedException();}
- }
-
  static bool CheckVcRuntime(out string detected){
   detected="Not installed";
   try{
@@ -99,8 +61,7 @@ static class SetupApp {
     object inst=key.GetValue("Installed");
     string ver=(key.GetValue("Version") as string??"").TrimStart('v','V');
     if(ver.Length>0)detected="v"+ver;
-    Version parsed;
-    return inst!=null&&Convert.ToInt32(inst)==1&&Version.TryParse(ver,out parsed)&&parsed>=MinVcRuntime;
+    return RuntimeReady(inst,ver);
    }
   }catch{return false;}
  }
@@ -110,6 +71,7 @@ static class SetupApp {
   if(shellType==null)return;
   dynamic shell=Activator.CreateInstance(shellType);
   dynamic sc=shell.CreateShortcut(linkPath);
+  if(File.Exists(linkPath)&&!string.Equals((string)sc.TargetPath,targetExe,StringComparison.OrdinalIgnoreCase))return;
   sc.TargetPath=targetExe;
   sc.WorkingDirectory=workDir;
   sc.IconLocation=iconFile+",0";
@@ -117,6 +79,14 @@ static class SetupApp {
   sc.Save();
  }
 
+ static void RemoveShortcut(string path,string exe){
+  if(!File.Exists(path)||(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)return;
+  Type t=Type.GetTypeFromProgID("WScript.Shell");
+  if(t==null)return;
+  dynamic shell=Activator.CreateInstance(t);
+  dynamic link=shell.CreateShortcut(path);
+  if(string.Equals((string)link.TargetPath,exe,StringComparison.OrdinalIgnoreCase))File.Delete(path);
+ }
  static void RefreshShellIcons(string folder,string exe){
   try{
    SHChangeNotify(0x2000,0x1005,exe,IntPtr.Zero);
@@ -125,47 +95,163 @@ static class SetupApp {
   }catch{}
  }
 
- static void RegisterApp(string installDir,string exe,bool openWith){
+ const string AppKey=@"Software\Classes\Applications\Diskbound.exe";
+ const string UninstallKey=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Diskbound";
+ static void RemoveRegistration(RegistryKey profile,string installDir,string exe){
+  using(var info=profile.OpenSubKey(UninstallKey)){
+   if(info==null||!string.Equals(info.GetValue("InstallLocation") as string,installDir,StringComparison.OrdinalIgnoreCase))return;
+  }
+  // Only remove associations that still point to this exact installation.
+  using(var cmd=profile.OpenSubKey(AppKey+@"\shell\open\command",true)){
+   if(cmd!=null&&string.Equals(cmd.GetValue("") as string,"\""+exe+"\" \"%1\"",StringComparison.OrdinalIgnoreCase)){
+    cmd.DeleteValue("",false);
+    using(var types=profile.OpenSubKey(AppKey+@"\SupportedTypes",true)){
+     if(types!=null)foreach(var ext in Extensions)
+      if(types.GetValue(ext) as string=="")types.DeleteValue(ext,false);
+    }
+   }
+  }
+  using(var info=profile.OpenSubKey(UninstallKey,true)){
+   foreach(string name in new[]{"DisplayName","Publisher","DisplayIcon","InstallLocation","DisplayVersion","UninstallString","NoModify","NoRepair"})
+    info.DeleteValue(name,false);
+  }
+  foreach(string path in new[]{UninstallKey,AppKey+@"\shell\open\command",AppKey+@"\shell\open",AppKey+@"\shell",AppKey+@"\SupportedTypes",AppKey}){
+   using(var key=profile.OpenSubKey(path)){
+    if(key==null||key.ValueCount!=0||key.SubKeyCount!=0)continue;
+   }
+   profile.DeleteSubKey(path,false);
+  }
+ }
+ static void RegisterApp(RegistryKey profile,string installDir,string exe,bool openWith){
   if(openWith){
    string baseKey=@"Software\Classes\Applications\Diskbound.exe";
-   using(var cmd=Registry.CurrentUser.CreateSubKey(baseKey+@"\shell\open\command"))
+   using(var cmd=profile.CreateSubKey(baseKey+@"\shell\open\command"))
     cmd.SetValue("","\""+exe+"\" \"%1\"");
-   using(var types=Registry.CurrentUser.CreateSubKey(baseKey+@"\SupportedTypes"))
+   using(var types=profile.CreateSubKey(baseKey+@"\SupportedTypes"))
     foreach(string ext in Extensions)types.SetValue(ext,"");
   }
   string uninstExe=Path.Combine(installDir,"DiskboundUninstall.exe");
-  using(var u=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Diskbound")){
+  using(var u=profile.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Diskbound")){
    u.SetValue("DisplayName","Diskbound Workspace");
    u.SetValue("Publisher","Diskbound Workspace (MIT License)");
    u.SetValue("DisplayIcon",exe+",0");
    u.SetValue("InstallLocation",installDir);
-   u.SetValue("DisplayVersion","0.1.0");
+   u.SetValue("DisplayVersion","0.1.1");
    u.SetValue("UninstallString","\""+uninstExe+"\" --uninstall");
    u.SetValue("NoModify",1,RegistryValueKind.DWord);
    u.SetValue("NoRepair",1,RegistryValueKind.DWord);
   }
  }
 
- static void WriteCleanUninstallerStub(string selfExe,string destPath){
-  // Copy only the PE stub (without the 620 MB payload) as the uninstaller.
-  long off,len;
-  if(HasEmbeddedPayload(selfExe,out off,out len)){
-   using(var src=new FileStream(selfExe,FileMode.Open,FileAccess.Read,FileShare.Read))
-   using(var dst=new FileStream(destPath,FileMode.Create,FileAccess.Write,FileShare.None)){
-    var buf=new byte[65536];long rem=off;
-    while(rem>0){
-     int n=src.Read(buf,0,(int)Math.Min(buf.Length,rem));
-     if(n<=0)break;
-     dst.Write(buf,0,n);rem-=n;
-    }
-   }
-  }else{
-   File.Copy(selfExe,destPath,true);
+ static bool IsLinked(string path,string root){
+  for(string current=path;current!=null && current.Length>=root.Length;current=Path.GetDirectoryName(current)){
+   if((File.GetAttributes(current)&FileAttributes.ReparsePoint)!=0)return true;
   }
+  return false;
+ }
+
+ // The build embeds this list in the standalone uninstaller. Preserve user files
+ // and modified payloads, and only attempt non-recursive directory removal.
+ static void RegularPath(string path){
+  for(var d=new DirectoryInfo(path);d!=null;d=d.Parent){
+   if(d.Exists&&(d.Attributes&FileAttributes.ReparsePoint)!=0)throw new IOException("Choose a folder without links or junctions.");
+  }
+ }
+ static string LocalFolder(string path){
+  var full=Path.GetFullPath(path);
+  if(full.StartsWith(@"\\")||full.Length<=Path.GetPathRoot(full).Length)
+   throw new IOException("Choose a dedicated local application folder.");
+  RegularPath(full);
+  return full.TrimEnd(Path.DirectorySeparatorChar);
+ }
+ static void VerifyPayload(string stage){
+  using(var input=typeof(SetupApp).Assembly.GetManifestResourceStream("Diskbound.files"))
+  using(var reader=new StreamReader(input))
+  using(var hash=System.Security.Cryptography.SHA256.Create()){
+   int count=0;
+   for(string row;(row=reader.ReadLine())!=null;){
+    var path=Path.GetFullPath(Path.Combine(stage,row.Substring(66)));
+    if(!path.StartsWith(stage+"\\",StringComparison.OrdinalIgnoreCase)||IsLinked(path,stage))
+     throw new InvalidDataException("Invalid application file.");
+    using(var f=File.OpenRead(path)){
+     if(!BitConverter.ToString(hash.ComputeHash(f)).Replace("-","").Equals(row.Substring(0,64),StringComparison.OrdinalIgnoreCase))
+      throw new InvalidDataException("Application file verification failed. Get a fresh copy of the installer.");
+    }
+    count++;
+   }
+   if(count==0||Directory.EnumerateFiles(stage,"*",SearchOption.AllDirectories).Count()!=count)
+    throw new InvalidDataException("Unexpected application files.");
+  }
+ }
+ // Only remove files created inside this process's private staging directory.
+ static void ClearStage(string path){
+  if(!Directory.Exists(path))return;
+  if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)return;
+  foreach(var f in Directory.EnumerateFiles(path))File.Delete(f);
+  foreach(var d in Directory.EnumerateDirectories(path))ClearStage(d);
+  Directory.Delete(path,false);
+ }
+ static string Activate(string stage,string dest,bool upgrade,CancellationToken token){
+  RegularPath(dest);RegularPath(stage);
+  string previous=null;
+  token.ThrowIfCancellationRequested();
+  if(Directory.Exists(dest)){
+   if(!upgrade&&Directory.EnumerateFileSystemEntries(dest).Any())throw new IOException("Choose an empty directory.");
+   previous=dest+".previous-"+Guid.NewGuid().ToString("N").Substring(0,10);
+   Directory.Move(dest,previous);
+  }
+  try{Directory.Move(stage,dest);}
+  catch{
+   if(previous!=null){
+    try{Directory.Move(previous,dest);}
+    catch{throw new IOException("Restore your previous installation from "+previous);}
+   }
+   throw;
+  }
+  if(previous!=null&&!upgrade){
+   try{Directory.Delete(previous,false);previous=null;}catch(IOException){}catch(UnauthorizedAccessException){}
+  }
+  return previous;
+ }
+ static int RemoveInstalledFiles(string root){
+  root=Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
+  var folders=new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  int retained=0;
+  using(var input=typeof(SetupApp).Assembly.GetManifestResourceStream("Diskbound.files"))
+  using(var reader=new StreamReader(input))
+  using(var hash=System.Security.Cryptography.SHA256.Create()){
+   string row;
+   while((row=reader.ReadLine())!=null){
+    if(row.Length<67)throw new InvalidDataException("Incomplete file list.");
+    string path=Path.GetFullPath(Path.Combine(root,row.Substring(66)));
+    if(!path.StartsWith(root+"\\",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Invalid installation path.");
+    if(!File.Exists(path))continue;
+    try{
+     if(IsLinked(path,root)){retained++;continue;}
+     string digest;
+     using(var stream=File.OpenRead(path))digest=BitConverter.ToString(hash.ComputeHash(stream)).Replace("-","");
+     if(!digest.Equals(row.Substring(0,64),StringComparison.OrdinalIgnoreCase)){retained++;continue;}
+     File.Delete(path);
+     for(string folder=Path.GetDirectoryName(path);folder.Length>root.Length;folder=Path.GetDirectoryName(folder))
+      folders.Add(folder);
+    }catch(IOException){retained++;}
+     catch(UnauthorizedAccessException){retained++;}
+   }
+  }
+  foreach(var folder in folders.OrderByDescending(f=>f.Length)){
+   try{Directory.Delete(folder,false);}catch(IOException){}catch(UnauthorizedAccessException){}
+  }
+  return retained;
  }
 
  static void RunUninstallUi(){
   string installDir=Path.GetDirectoryName(typeof(SetupApp).Assembly.Location);
+  string registered=Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\Diskbound","InstallLocation",null) as string;
+  if(!string.Equals(registered,installDir,StringComparison.OrdinalIgnoreCase) ||
+     !Path.GetFileName(typeof(SetupApp).Assembly.Location).Equals("DiskboundUninstall.exe",StringComparison.OrdinalIgnoreCase)){
+   MessageBox.Show("Start the installed copy from Windows Settings to uninstall Diskbound.");
+   return;
+  }
   var res=MessageBox.Show(
    "Remove Diskbound Workspace from this computer?\n\nYour personal documents, recent history, and recovery drafts will NOT be deleted.",
    "Uninstall Diskbound Workspace",MessageBoxButton.YesNo,MessageBoxImage.Question);
@@ -176,14 +262,14 @@ static class SetupApp {
    catch{}
   }
   try{
+   int retained=RemoveInstalledFiles(installDir);
    string startMenu=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Diskbound Workspace.lnk");
    string desktop=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"Diskbound Workspace.lnk");
-   if(File.Exists(startMenu))File.Delete(startMenu);
-   if(File.Exists(desktop))File.Delete(desktop);
-   Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\Diskbound",false);
-   Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\Applications\Diskbound.exe",false);
-   string cmd="/C timeout /t 2 /nobreak >nul & rmdir /s /q \""+installDir+"\"";
-   Process.Start(new ProcessStartInfo("cmd.exe",cmd){WindowStyle=ProcessWindowStyle.Hidden,CreateNoWindow=true});
+   RemoveShortcut(startMenu,exe);
+   RemoveShortcut(desktop,exe);
+   RemoveRegistration(Registry.CurrentUser,installDir,exe);
+   MessageBox.Show("Diskbound was unregistered. Modified or busy application files retained: "+retained+
+    ". You may delete DiskboundUninstall.exe after this window closes. Other files in the folder were preserved.","Diskbound");
   }catch(Exception ex){
    MessageBox.Show("Uninstall error: "+ex.Message,"Uninstall Diskbound");
   }
@@ -243,10 +329,9 @@ static class SetupApp {
   string installedExe;
   CancellationTokenSource cts;
   readonly bool isFullSfx;
-  readonly long sfxOffset,sfxLength;
 
   public InstallerWindow(){
-   isFullSfx=HasEmbeddedPayload(typeof(SetupApp).Assembly.Location,out sfxOffset,out sfxLength);
+   isFullSfx=typeof(SetupApp).Assembly.GetManifestResourceInfo(PayloadName)!=null;
    Title="Diskbound Workspace Setup";
    Width=560;SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;
    WindowStartupLocation=WindowStartupLocation.CenterScreen;
@@ -270,7 +355,7 @@ static class SetupApp {
    DockPanel.SetDock(iconImg,Dock.Left);header.Children.Add(iconImg);
    var titleStack=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
    titleStack.Children.Add(new TextBlock{Text="Diskbound Workspace",FontSize=21,FontWeight=FontWeights.SemiBold,Foreground=new SolidColorBrush(ink)});
-   string modeTag=isFullSfx?"Standalone full installer  •  Windows x64 v0.1.0":"Offline desktop file editor, viewer & converter  •  Windows x64 v0.1.0";
+   string modeTag=isFullSfx?"Standalone full installer  •  Windows x64 v0.1.1":"Offline desktop file editor, viewer & converter  •  Windows x64 v0.1.1";
    titleStack.Children.Add(new TextBlock{Text=modeTag,FontSize=12,Foreground=new SolidColorBrush(muted),Margin=new Thickness(0,2,0,0)});
    header.Children.Add(titleStack);
    root.Children.Add(header);
@@ -332,6 +417,7 @@ static class SetupApp {
    closeBtn.Style=secondaryStyle;closeBtn.Padding=new Thickness(16,8,16,8);closeBtn.Margin=new Thickness(0,0,8,0);
    installBtn.Click+=async(s,e)=>await StartInstall();
    launchBtn.Click+=(s,e)=>{if(installedExe!=null&&File.Exists(installedExe)){Process.Start(installedExe);Close();}};
+   Closing+=(s,e)=>{if(cts!=null){e.Cancel=true;cts.Cancel();}};
    closeBtn.Click+=(s,e)=>{if(cts!=null)cts.Cancel();else Close();};
    var rightBtns=new StackPanel{Orientation=Orientation.Horizontal};
    rightBtns.Children.Add(closeBtn);rightBtns.Children.Add(installBtn);rightBtns.Children.Add(launchBtn);
@@ -378,8 +464,19 @@ static class SetupApp {
     statusText.Foreground=new SolidColorBrush(warnColor);
     return;
    }
+   bool upgrade=false;
    string destDir=pathBox.Text.Trim();
    if(string.IsNullOrEmpty(destDir)){statusText.Text="Choose a valid install folder.";return;}
+   try{
+    destDir=LocalFolder(destDir);
+    if(!isFullSfx&&(destDir+"\\").StartsWith(sourceDir+"\\",StringComparison.OrdinalIgnoreCase))throw new IOException("Install outside the source folder.");
+    var installed=Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\Diskbound","InstallLocation",null) as string;
+    upgrade=string.Equals(installed,destDir,StringComparison.OrdinalIgnoreCase)&&File.Exists(Path.Combine(destDir,"Diskbound.exe"));
+    if(Directory.Exists(destDir)&&Directory.EnumerateFileSystemEntries(destDir).Any()&&!upgrade){
+     statusText.Text="Choose an empty folder or the existing Diskbound installation.";
+     return;
+    }
+   }catch(Exception error){statusText.Text=error.Message;return;}
    string targetExe=Path.Combine(destDir,"Diskbound.exe");
    foreach(var p in Process.GetProcessesByName("Diskbound")){
     try{if(string.Equals(p.MainModule.FileName,targetExe,StringComparison.OrdinalIgnoreCase)){statusText.Text="Close Diskbound Workspace before installing an update.";statusText.Foreground=new SolidColorBrush(warnColor);return;}}
@@ -392,78 +489,57 @@ static class SetupApp {
    cts=new CancellationTokenSource();
    var token=cts.Token;
 
+   string stage=Path.Combine(Path.GetDirectoryName(destDir),".db-"+Guid.NewGuid().ToString("N"));
+   bool activated=false,created=false;
    try{
-    Directory.CreateDirectory(destDir);
-    if(isFullSfx){
-     statusText.Text="Extracting Diskbound Workspace…";
-     await Task.Run(()=>{
-      using(var fs=new FileStream(selfExe,FileMode.Open,FileAccess.Read,FileShare.Read))
-      using(var sub=new SubStream(fs,sfxOffset,sfxLength))
-      using(var zip=new ZipArchive(sub,ZipArchiveMode.Read)){
-       var entries=zip.Entries.Where(e=>e.FullName.StartsWith("app/",StringComparison.OrdinalIgnoreCase)&&!e.FullName.EndsWith("/"))
-        .Where(e=>{
-         string ext=Path.GetExtension(e.FullName).ToLowerInvariant();
-         string n=Path.GetFileName(e.FullName);
-         return ext!=".dmp"&&ext!=".log"&&ext!=".tmp"&&!VcDllPattern.IsMatch(n);
-        }).ToList();
-       int total=Math.Max(1,entries.Count),done=0;
-       string destRoot=Path.GetFullPath(destDir);
-       if(!destRoot.EndsWith(Path.DirectorySeparatorChar.ToString()))destRoot+=Path.DirectorySeparatorChar;
-       foreach(var entry in entries){
-        token.ThrowIfCancellationRequested();
-        string rel=entry.FullName.Substring(4).Replace('/',Path.DirectorySeparatorChar);
-        string dst=Path.GetFullPath(Path.Combine(destRoot,rel));
-        if(!dst.StartsWith(destRoot,StringComparison.OrdinalIgnoreCase))continue;
-        Directory.CreateDirectory(Path.GetDirectoryName(dst));
-        using(var src=entry.Open())
-        using(var outStream=File.Create(dst))src.CopyTo(outStream);
-        done++;
-        if(done%250==0||done==total){
-         int pct=(int)Math.Min(96,done*96.0/total);
-         int d=done;
-         Dispatcher.BeginInvoke(new Action(()=>{progress.Value=pct;statusText.Text="Extracting files… "+d+" / "+total;}));
-        }
-       }
-      }
-      WriteCleanUninstallerStub(selfExe,Path.Combine(destDir,"DiskboundUninstall.exe"));
-      string iconFile=Path.Combine(destDir,"Diskbound.ico");
-      if(doStart)CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Diskbound Workspace.lnk"),targetExe,iconFile,destDir,"Diskbound Workspace");
-      if(doDesk)CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"Diskbound Workspace.lnk"),targetExe,iconFile,destDir,"Diskbound Workspace");
-      RegisterApp(destDir,targetExe,false);
-      RefreshShellIcons(destDir,targetExe);
-     },token);
-    }else{
-     statusText.Text="Preparing file list…";
-     var files=await Task.Run(()=>Directory.EnumerateFiles(sourceDir,"*",SearchOption.AllDirectories)
-      .Where(f=>{
-       string e=Path.GetExtension(f).ToLowerInvariant();
-       string n=Path.GetFileName(f);
-       return e!=".dmp"&&e!=".log"&&e!=".tmp"&&!VcDllPattern.IsMatch(n);
-      }).ToList(),token);
-     int total=Math.Max(1,files.Count),done=0;
-     await Task.Run(()=>{
-      foreach(string src in files){
+    if(Directory.Exists(stage))throw new IOException("Staging path unavailable.");
+    Directory.CreateDirectory(stage);created=true;
+    statusText.Text="Preparing and verifying files…";
+    await Task.Run(()=>{
+     int done=0;
+     using(var payload=isFullSfx?typeof(SetupApp).Assembly.GetManifestResourceStream(PayloadName):null)
+     using(var zip=isFullSfx?new ZipArchive(payload,ZipArchiveMode.Read):null)
+     using(var manifest=typeof(SetupApp).Assembly.GetManifestResourceStream("Diskbound.files"))
+     using(var reader=new StreamReader(manifest)){
+      string row;
+      var entries=zip==null?null:zip.Entries.ToDictionary(x=>x.FullName,StringComparer.Ordinal);
+      while((row=reader.ReadLine())!=null){
        token.ThrowIfCancellationRequested();
-       string rel=src.Substring(sourceDir.Length).TrimStart('\\','/');
-       string dst=Path.Combine(destDir,rel);
+       string rel=row.Substring(66);
+       string dst=Path.GetFullPath(Path.Combine(stage,rel));
+       if(!dst.StartsWith(stage+"\\",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Invalid file path.");
        Directory.CreateDirectory(Path.GetDirectoryName(dst));
-       File.Copy(src,dst,true);
-       done++;
-       if(done%250==0||done==total){
-        int pct=(int)Math.Min(96,done*96.0/total);
-        int d=done;
-        Dispatcher.BeginInvoke(new Action(()=>{progress.Value=pct;statusText.Text="Installing files… "+d+" / "+total;}));
+       using(var src=isFullSfx?entries["app/"+rel].Open():File.OpenRead(Path.Combine(sourceDir,rel)))
+       using(var output=new FileStream(dst,FileMode.CreateNew,FileAccess.Write,FileShare.None))src.CopyTo(output);
+       if(++done%100==0){
+        int n=done;
+        Dispatcher.BeginInvoke(new Action(()=>{progress.IsIndeterminate=true;statusText.Text="Preparing files… "+n;}));
        }
       }
-      WriteCleanUninstallerStub(selfExe,Path.Combine(destDir,"DiskboundUninstall.exe"));
-      string iconFile=Path.Combine(destDir,"Diskbound.ico");
-      if(doStart)CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Diskbound Workspace.lnk"),targetExe,iconFile,destDir,"Diskbound Workspace");
-      if(doDesk)CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"Diskbound Workspace.lnk"),targetExe,iconFile,destDir,"Diskbound Workspace");
-      RegisterApp(destDir,targetExe,false);
-      RefreshShellIcons(destDir,targetExe);
-     },token);
-    }
-
+      token.ThrowIfCancellationRequested();
+      VerifyPayload(stage);
+      string uninstaller=Path.Combine(stage,"DiskboundUninstall.exe");
+      using(var src=isFullSfx?entries["DiskboundSetup.exe"].Open():File.OpenRead(selfExe))
+      using(var output=new FileStream(uninstaller,FileMode.CreateNew,FileAccess.Write,FileShare.None))src.CopyTo(output);
+      if(isFullSfx){
+       using(var expected=typeof(SetupApp).Assembly.GetManifestResourceStream("Diskbound.stub.sha256"))
+       using(var hash=System.Security.Cryptography.SHA256.Create())
+       using(var f=File.OpenRead(uninstaller))
+       using(var check=new StreamReader(expected)){
+        if(!BitConverter.ToString(hash.ComputeHash(f)).Replace("-","").Equals(check.ReadToEnd().Trim(),StringComparison.OrdinalIgnoreCase))
+          throw new InvalidDataException("Uninstaller verification failed.");
+       }
+      }
+     }
+    },token);
+    var previous=SetupApp.Activate(stage,destDir,upgrade,token);
+    activated=true;
+    string iconFile=Path.Combine(destDir,"Diskbound.ico");
+    RegisterApp(Registry.CurrentUser,destDir,targetExe,false);
+    if(doStart)CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"Diskbound Workspace.lnk"),targetExe,iconFile,destDir,"Diskbound Workspace");
+    if(doDesk)CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"Diskbound Workspace.lnk"),targetExe,iconFile,destDir,"Diskbound Workspace");
+    RefreshShellIcons(destDir,targetExe);
+    if(previous!=null)MessageBox.Show("Previous files are preserved in "+previous+". Review personal files there. Do not run the old uninstaller.","Diskbound update");
     installedExe=targetExe;
     progress.Value=100;
     statusText.Text="✓ Installed successfully. You can uninstall anytime from Windows Settings → Apps.";
@@ -475,10 +551,12 @@ static class SetupApp {
     statusText.Text="Installation cancelled.";
     SetInputsEnabled(true);
    }catch(Exception ex){
-    statusText.Text="Install failed: "+ex.Message;
+    statusText.Text=(activated?"Installed, but Windows integration failed. ":"Install failed. ")+ex.Message;
     statusText.Foreground=new SolidColorBrush(warnColor);
     SetInputsEnabled(true);
    }finally{
+    progress.IsIndeterminate=false;
+    if(created&&!activated)try{ClearStage(stage);}catch(Exception){statusText.Text+=" Check temporary files in "+stage;}
     cts.Dispose();cts=null;
    }
   }

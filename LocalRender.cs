@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Diagnostics;
 using System.Threading;
@@ -40,10 +40,11 @@ static class LocalRender {
  public static void Close(){Clean(root);}
  static void Run(string exe,string args,string dir,string result,CancellationToken token=default(CancellationToken)){
   var start=new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,exe),args){WorkingDirectory=exe=="resvg.exe"?dir:Path.GetDirectoryName(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,exe)),UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true};
-  using(var p=Process.Start(start)){
+  using(var p=Process.Start(start))
+  using(var limits=new WorkerLimits(p,120)){
    var reg=token.Register(()=>{try{if(!p.HasExited)p.Kill();}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}});
-   var drainOut=p.StandardOutput.ReadToEndAsync();
-   var drainErr=p.StandardError.ReadToEndAsync();
+   var drainOut=p.StandardOutput.BaseStream.CopyToAsync(Stream.Null);
+   var drainErr=p.StandardError.BaseStream.CopyToAsync(Stream.Null);
    try{
     if(!p.WaitForExit(120000)){try{p.Kill();}catch{}throw new IOException("Local rendering timed out.");}
     drainOut.Wait(2000);drainErr.Wait(2000);
@@ -58,12 +59,12 @@ static class LocalRender {
    File.WriteAllBytes(Path.Combine(dir,"image.svg"),data);
    string png=Path.Combine(dir,"image.png");
    Run("resvg.exe","image.svg image.png",dir,png);
-   using(var s=File.OpenRead(png)){var b=BitmapFrame.Create(s,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);b.Freeze();return b;}
+   using(var s=File.OpenRead(png)){FileSafety.Raster(s);var b=BitmapFrame.Create(s,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);b.Freeze();return b;}
   }finally{Clean(dir);}
  }
  internal sealed class OfficeRenderer : IDocumentRenderer {
- static string CreateProfile(){
-  string profile=Path.Combine(Path.GetTempPath(),"db"+Guid.NewGuid().ToString("N").Substring(0,14));
+ static string CreateProfile(string dir){
+  string profile=Path.Combine(dir,"profile");
   string user=Directory.CreateDirectory(Path.Combine(profile,"user")).FullName;
   File.WriteAllText(Path.Combine(user,"registrymodifications.xcu"),@"<?xml version=""1.0"" encoding=""UTF-8""?>
 <oor:items xmlns:oor=""http://openoffice.org/2001/registry"">
@@ -74,35 +75,32 @@ static class LocalRender {
  }
  public string RenderPdf(string file){
   var dir=Folder();
-  string profile=CreateProfile();
   try{
+   string profile=CreateProfile(dir);
    string input="input"+Path.GetExtension(file).ToLowerInvariant();
-   File.Copy(file,Path.Combine(dir,input));
+   FileSafety.CopyOfficeInput(file,Path.Combine(dir,input),CancellationToken.None);
    string result=Path.Combine(dir,"input.pdf");
    Run(@"office\program\soffice.com","\"-env:UserInstallation="+new Uri(profile).AbsoluteUri.Replace("{","%7B").Replace("}","%7D")+"\" --headless --norestore --nodefault --nofirststartwizard --convert-to pdf --outdir \""+dir+"\" \""+Path.Combine(dir,input)+"\"",dir,result);
    var pdf=Path.Combine(root,Path.GetFileName(dir)+".pdf");
    File.Move(result,pdf);return pdf;
   }finally{
    Clean(dir);
-   try{Directory.Delete(profile,true);}catch(IOException){}catch(UnauthorizedAccessException){}
   }
  }
  public void Convert(string file,string format,string outputExt,string inFilter,string destination,CancellationToken token){
   var dir=Folder();
-  string profile=CreateProfile();
   try{
+   string profile=CreateProfile(dir);
    token.ThrowIfCancellationRequested();
    string input="input"+Path.GetExtension(file).ToLowerInvariant();
-   File.Copy(file,Path.Combine(dir,input));
+   FileSafety.CopyOfficeInput(file,Path.Combine(dir,input),token);
    string result=Path.Combine(dir,"input"+outputExt);
    string filterArg=string.IsNullOrEmpty(inFilter)?"":"\"--infilter="+inFilter+"\" ";
    Run(@"office\program\soffice.com","\"-env:UserInstallation="+new Uri(profile).AbsoluteUri.Replace("{","%7B").Replace("}","%7D")+"\" --headless --norestore --nodefault --nofirststartwizard "+filterArg+"--convert-to \""+format+"\" --outdir \""+dir+"\" \""+Path.Combine(dir,input)+"\"",dir,result,token);
    token.ThrowIfCancellationRequested();
-   if(File.Exists(destination))File.Delete(destination);
    File.Move(result,destination);
   }finally{
    Clean(dir);
-   try{Directory.Delete(profile,true);}catch(IOException){}catch(UnauthorizedAccessException){}
   }
  }
 }

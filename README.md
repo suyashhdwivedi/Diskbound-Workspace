@@ -1,10 +1,12 @@
-﻿# Diskbound Workspace v0.1.0 · Windows x64
+# Diskbound Workspace v0.1.1 · Windows x64
 
-Run `Diskbound-Setup.exe` from the [Releases page](https://github.com/suyashhdwivedi/Diskbound-Workspace/releases) to install Diskbound Workspace (no ZIP extraction, console window, or admin password needed). The installer checks the Microsoft Visual C++ x64 runtime (`14.52.37025.0+`), installs into your local Programs folder, creates Start menu and Desktop shortcuts, and adds a clean uninstaller in Windows Settings → Apps. For source or portable builds, keep all `app/` files and subfolders together and launch `app/Diskbound.exe` directly (`Install.cmd` remains available as an optional script installer). Requires Windows 10/11 x64 and .NET Framework 4.8.
+This preview is unsigned. Check the installer against SHA256SUMS.txt before opening it. A digest cannot verify the publisher. Keep Windows protections enabled.
+
+Run `Diskbound-Setup.exe` from the [Releases page](https://github.com/suyashhdwivedi/Diskbound-Workspace/releases) to install Diskbound Workspace (no ZIP extraction, console window, or admin password needed). The installer checks the Microsoft Visual C++ x64 runtime (`14.52.37025.0+`), installs into your local Programs folder, creates Start menu and Desktop shortcuts, and registers an uninstaller in Settings → Apps. It removes matching installed files and leaves modified files and DiskboundUninstall.exe in place. For source or portable builds, keep all `app/` files and subfolders together and launch `app/Diskbound.exe` directly (`Install.cmd` remains available as an optional script installer). Requires Windows 10/11 x64 and .NET Framework 4.8.
 
 Diskbound starts maximized within the monitor work area. Use the restore button for a floating window. The plus beside the tabs opens files (Ctrl+O). Right-click it, press Ctrl+N or choose a new document, workbook or presentation from Home. Choose an unused local filename. Ctrl+S saves to the current file. The arrow beside Save opens Save As. The built-in editors and PDF tools work without Microsoft Office or Adobe software.
 
-Click the logo in the title bar to return home without closing your tabs. Ctrl+Tab and Ctrl+Shift+Tab cycle through open files. The local recent list records up to 16 file paths in %LOCALAPPDATA%/Diskbound/recent.txt. Pin up to eight. Clear history removes the list, including pins, without changing your files. Turning off history in Settings also clears it. Settings can disable motion effects.
+Click the logo in the title bar to return home without closing your tabs. Ctrl+Tab and Ctrl+Shift+Tab cycle through open files. The local recent list records up to 16 file paths in %LOCALAPPDATA%/Diskbound/recent.txt. Pin up to eight. Clear history removes the list, including pins, without changing your files. Turning off history in Settings also clears it. Office recovery is separate. Use Settings → Review recovery copies to review and discard closed drafts. Settings can disable motion effects.
 
 The page panel starts closed. Press F4 or use the top-left button to toggle it. Ctrl+F opens search, Enter finds the next matching page, and Escape hides the panel. Page Up and Page Down work while the panel is hidden.
 
@@ -20,7 +22,7 @@ Use Add pages to append photos or PDF pages in one tab. Move pages with the arro
 
 Plain PDF page copies and rotations retain page content. Document-level features such as forms, bookmarks and signatures may be lost. Drawing, highlighting, cropping, text placement and image effects flatten affected pages to JPEG on PDF export. Search, copy and text export use embedded text or local recognition of the rendered page. Only the dedicated Redact area tool removes pixels inside the selected rectangle. Handwritten marks are visual only. Password-protected files needing a password are unsupported. Changes stay in memory until export. Only open trusted files.
 
-Files are processed locally. No account, uploads or online services are needed. The app uses temporary files beside the output during export. PDFium x64 from bblanchon.PDFium.Win32 161.0.8218 is bundled with its notices. See app/LICENSE, app/PDFium-LICENSE.txt and app/licenses.
+Files are processed locally. No account, uploads or online services are needed. The app uses temporary files beside the output during export. PDFium x64 from bblanchon/pdfium-binaries chromium/8230 (162.0.8230.0, non-V8) is bundled with its notices. See app/LICENSE, app/PDFium-LICENSE.txt and app/licenses.
 
 For a source build, run ./Build.ps1 in Windows PowerShell from the source root. The WPF layout is embedded during compilation. The included check.ps1 uses synthetic files to test the desktop and export workflows.
 
@@ -80,7 +82,7 @@ The 70 extensions in Open and the Windows installer include aliases. Media decod
 | Video | MP4, MOV, MKV, WEBM, AVI, M4V, WMV, FLV, MPEG, MPG, TS | Playback, PNG snapshots, local FFmpeg clip trimming (stream copy or re-encode), conversion and audio extraction. |
 | Audio | MP3, WAV, FLAC, OGG, AAC, M4A, OPUS | Playback and conversion. No waveform editor. |
 | Text & data | TXT, MD, MARKDOWN, CSV, TSV, JSON, XML, LOG, SRT, VTT, ASS, SUB | Native theme-aware editor (`Ctrl+S` / `Ctrl+Shift+S`), Find & Replace, word wrap, Mono/Prose toggle, offline spelling (`TXT`/`MD`/`LOG`), Markdown preview, JSON/XML validate/format/minify, and RFC-4180 CSV/TSV table grid + cross-export. Subtitle files also load inside the player. Max 25 MB per file. |
-| Archives | ZIP, CBZ | Browse, filter, safely extract (Zip Slip blocked) and create ZIP archives via All tools using built-in .NET compression. |
+| Archives | ZIP, CBZ | Browse, filter, extract with path and size checks and choose Keep both, Skip or Replace on conflicts and create ZIP archives via All tools using built-in .NET compression. |
 | E-books | EPUB | Offline chapter reader with chapter sidebar, Prev/Next, font scaling, search and theme-aware styling. |
 
 `RAR` and `7Z` are intentionally omitted to avoid restrictive third-party licenses and extra bundled binaries.

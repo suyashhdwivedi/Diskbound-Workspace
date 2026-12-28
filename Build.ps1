@@ -1,4 +1,4 @@
-param([ValidateSet('Diskbound.exe','DiskboundPreview.exe')][string]$OutputName='Diskbound.exe')
+﻿param([ValidateSet('Diskbound.exe','DiskboundPreview.exe')][string]$OutputName='Diskbound.exe',[string]$SigningThumbprint)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 if((Get-FileHash src/Brand/Diskbound.ico).Hash -ne (Get-FileHash Diskbound.ico -ErrorAction SilentlyContinue).Hash){
@@ -24,12 +24,9 @@ try{
  [DiskboundShellUpdate]::SHChangeNotify(0x1000,0x1005,$dir,[IntPtr]::Zero)
 }catch{Write-Warning "Explorer icon refresh failed: $_"}
 
-
-
-
-
-
-
-
-
-
+if($SigningThumbprint){
+    $cert=Get-Item -LiteralPath "Cert:\CurrentUser\My\$SigningThumbprint"
+    if(!$cert.HasPrivateKey){throw 'The signing key is unavailable'}
+    $result=Set-AuthenticodeSignature -FilePath $exe -Certificate $cert -HashAlgorithm SHA256 -TimestampServer 'http://timestamp.digicert.com'
+    if($result.Status -ne 'Valid' -or !$result.TimeStamperCertificate){throw 'App signing or timestamp verification failed'}
+}

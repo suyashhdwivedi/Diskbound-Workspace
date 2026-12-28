@@ -108,7 +108,7 @@ sealed partial class OfficeDesk {
  void ShowSlide(int index){
   slide=index;selectedText=null;selectedShape=null;
   canvas=RenderSlide(index,true);stage.Child=canvas;
-  if(IsLoaded&&Equals(TryFindResource("Motion"),true))canvas.BeginAnimation(OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(.65,1,TimeSpan.FromMilliseconds(135)){FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop});
+  if(IsLoaded)SurfaceFade.Show(canvas,Equals(TryFindResource("Motion"),true),.8,150);
   var rel=Part(RelFile(ActiveSlide));
   var n=rel==null?null:rel.Root.Elements().FirstOrDefault(x=>Attr(x,"Type").EndsWith("/notesSlide"));
   var doc=n==null?null:Part("ppt/notesSlides/"+Path.GetFileName(Attr(n,"Target")));

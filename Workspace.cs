@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.IO;
 using System.Windows;
@@ -98,19 +98,30 @@ partial class Studio {
   while(node is Visual && !(node is Button))node=VisualTreeHelper.GetParent(node);
   var button=node as Button;
   if(button==null || !button.IsEnabled || button.ActualWidth>250 || button==Button("Theme"))return;
-  var scale=new ScaleTransform();button.RenderTransform=scale;button.RenderTransformOrigin=new Point(.5,.5);
-  var anim=new DoubleAnimation(.89,1,TimeSpan.FromMilliseconds(290)){EasingFunction=new BackEase{Amplitude=1.3,EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop};
-  scale.BeginAnimation(ScaleTransform.ScaleXProperty,anim);scale.BeginAnimation(ScaleTransform.ScaleYProperty,anim);
+  // Preserve existing layout and transforms, including the rotating theme icon.
+  var feedback=new DoubleAnimation(.82,1,TimeSpan.FromMilliseconds(135)){
+   EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop};
+  button.BeginAnimation(UIElement.OpacityProperty,feedback);
  }
  void Reveal(FrameworkElement el){
-  if(!animated||!SystemParameters.ClientAreaAnimation||el==null)return;
-  var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
-  var move=new TranslateTransform();el.RenderTransform=move;
-  move.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(9,0,TimeSpan.FromMilliseconds(320)){EasingFunction=new BackEase{Amplitude=.85,EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop});
-  el.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(.45,1,TimeSpan.FromMilliseconds(155)){FillBehavior=FillBehavior.Stop});
+  if(el==null)return;
+  SurfaceFade.Show(el,animated,.72,165);
  }
 }
 
 
 
 
+
+static class SurfaceFade {
+ // Opacity alone keeps text and controls on the same pixels throughout a transition.
+ internal static void Show(UIElement element,bool enabled,double from,int ms){
+  if(!enabled||!SystemParameters.ClientAreaAnimation){
+   element.BeginAnimation(UIElement.OpacityProperty,null);
+   return;
+  }
+  var fade=new DoubleAnimation(from,1,TimeSpan.FromMilliseconds(ms)){
+   EasingFunction=new SineEase{EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.Stop};
+  element.BeginAnimation(UIElement.OpacityProperty,fade);
+ }
+}

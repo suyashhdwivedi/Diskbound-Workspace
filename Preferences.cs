@@ -99,16 +99,30 @@ partial class Studio {
   dialog.Content=card;
   if(animated&&SystemParameters.ClientAreaAnimation){
    var offset=new TranslateTransform(0,10);
-   card.RenderTransform=offset;card.Opacity=0;
-   dialog.ContentRendered+=(s,e)=>{
-    // Start after layout and first render so loading fonts does not consume animation time.
-    if(card.Opacity!=0)return;
-    var duration=new Duration(TimeSpan.FromMilliseconds(240));
-    var ease=new SineEase{EasingMode=EasingMode.EaseOut};
-    offset.Y=0;card.Opacity=1;
-    offset.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(10,0,duration){EasingFunction=ease,FillBehavior=FillBehavior.Stop});
-    card.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,duration){EasingFunction=ease,FillBehavior=FillBehavior.Stop});
+   card.RenderTransform=offset;
+   card.Opacity=0;
+   var intro=new ParallelTimeline();
+   ClockGroup clock=null;
+   var duration=new Duration(TimeSpan.FromMilliseconds(240));
+   var ease=new SineEase{EasingMode=EasingMode.EaseOut};
+   var lift=new DoubleAnimation(10,0,duration){EasingFunction=ease};
+   var fade=new DoubleAnimation(0,1,duration){EasingFunction=ease};
+   intro.Children.Add(lift);
+   intro.Children.Add(fade);
+   // Wait for layout before starting both tracks on the same clock.
+   EventHandler start=null;
+   start=(s,e)=>{
+    dialog.ContentRendered-=start;
+    card.Opacity=1;
+    offset.Y=0;
+    clock=(ClockGroup)intro.CreateClock(true);
+    offset.ApplyAnimationClock(TranslateTransform.YProperty,(AnimationClock)clock.Children[0]);
+    card.ApplyAnimationClock(UIElement.OpacityProperty,(AnimationClock)clock.Children[1]);
+    clock.Controller.Begin();
+    if(argsTesting)card.Tag=clock;
    };
+   dialog.ContentRendered+=start;
+   dialog.Closed+=(s,e)=>{if(clock!=null)clock.Controller.Remove();};
   }
   var heading=new TextBlock{Text=settings?"Appearance":pdf?"Compress PDF":"Compress image",FontSize=18,FontWeight=FontWeights.SemiBold};
   panel.Children.Add(heading);
@@ -135,7 +149,17 @@ partial class Studio {
     };
     row.Children.Add(swatch);
    }
-   panel.Children.Add(row);panel.Children.Add(motion);panel.Children.Add(recent);
+   panel.Children.Add(row);panel.Children.Add(motion);
+   panel.Children.Add(new TextBlock{Text="Privacy and recovery",FontSize=16,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
+   recent.Margin=new Thickness(0,0,0,6);
+   panel.Children.Add(recent);
+   panel.Children.Add(new TextBlock{
+    Text="Turn this off and save to clear recent and pinned paths. Office saves recovery copies separately every 30 seconds while you edit. Only closed drafts appear for review.",
+    Foreground=(Brush)window.Resources["Muted"],TextWrapping=TextWrapping.Wrap,
+    ToolTip=HistoryPath+Environment.NewLine+OfficeDesk.RecoveryFolder});
+   var review=new Button{Content="Review recovery copies…",HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,9,0,16)};
+   review.Click+=(s,e)=>ReviewDrafts(dialog,true);
+   panel.Children.Add(review);
    panel.Children.Add(new TextBlock{Text="Compression defaults",FontSize=16,FontWeight=FontWeights.SemiBold});
   }else{
    panel.Children.Add(new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,10,0,4),Foreground=(Brush)window.Resources["Muted"],

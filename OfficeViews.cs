@@ -31,14 +31,16 @@ sealed partial class OfficeDesk {
  internal bool RibbonVisible{get{return floating.Visibility==Visibility.Visible;}}
  Border floating;
  void SetCompact(bool compact){
+  bool opening=!compact&&floating.Visibility==Visibility.Collapsed;
   floating.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
+  if(opening&&IsLoaded)SurfaceFade.Show(floating,Equals(TryFindResource("Motion"),true),.70,160);
   ribbonToggle.Content=compact?"\uE70D":"\uE70E";
   ribbonToggle.ToolTip=(compact?"Show":"Hide")+" ribbon (Ctrl+F1)";
   System.Windows.Automation.AutomationProperties.SetName(ribbonToggle,(string)ribbonToggle.ToolTip);
  }
  void Activate(string key){
   if(floating!=null&&ribbonToggle!=null)SetCompact(false);
-  if(IsLoaded && Equals(TryFindResource("Motion"),true))sections[key].BeginAnimation(OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(.25,1,TimeSpan.FromMilliseconds(140)){FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop});
+  if(IsLoaded)SurfaceFade.Show(sections[key],Equals(TryFindResource("Motion"),true),.72,155);
   foreach(var group in sections){
    bool chosen=key==group.Key;group.Value.Visibility=chosen?Visibility.Visible:Visibility.Collapsed;
    switches[group.Key].SetResourceReference(BackgroundProperty,chosen?"Selected":"Surface");

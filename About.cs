@@ -13,7 +13,7 @@ partial class Studio {
             Resources=window.Resources, Background=window.Background, Foreground=window.Foreground,
             Content=panel, ShowInTaskbar=false
         };
-        var title=new TextBlock { Text="Diskbound Workspace",FontSize=21,FontWeight=FontWeights.SemiBold };
+        var title=new TextBlock { Text="Diskbound Workspace 0.1.1",FontSize=21,FontWeight=FontWeights.SemiBold };
         DockPanel.SetDock(title,Dock.Top);
         panel.Children.Add(title);
         var licenses=new Expander { Header="Third-party licenses",IsExpanded=true,Margin=new Thickness(0,12,0,0),Foreground=window.Foreground };

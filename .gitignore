@@ -36,3 +36,10 @@ Desktop.ini
 .DS_Store
 .vscode/
 .vs/
+
+/website/
+/GITHUB-RELEASE.md
+/Redistribution/Local-security-checks.md
+/installer/*.sha256
+/Redistribution/check-site.cjs
+/Redistribution/audit_release.py

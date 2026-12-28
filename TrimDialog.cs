@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -65,13 +65,15 @@ static class TrimDialog {
   string dir=Path.GetDirectoryName(source),stem=Path.GetFileNameWithoutExtension(source),ext=Path.GetExtension(source);
   string tmp=Path.Combine(dir,".diskbound-trim-"+Guid.NewGuid().ToString("N")+ext);
   string codec=streamCopy?"-c copy":"-c:v libx264 -preset veryfast -crf 22 -c:a aac -ac 2";
-  string args="-hide_banner -nostdin -y -ss "+start+" -to "+end+" -i \""+source+"\" "+codec+" \""+tmp+"\"";
+  string args="-hide_banner -nostdin -n -protocol_whitelist file,pipe -ss "+start+" -to "+end+" -i \""+source+"\" "+codec+" \""+tmp+"\"";
   var info=new ProcessStartInfo(ffmpeg,args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true};
+  info.EnvironmentVariables.Remove("FFREPORT");
   try{
-   using(var p=Process.Start(info)){
+   using(var p=Process.Start(info))
+  using(var limits=new WorkerLimits(p,3600)){
     var reg=token.Register(()=>{try{if(!p.HasExited)p.Kill();}catch{}});
-    var errTask=p.StandardError.ReadToEndAsync();
-    var outTask=p.StandardOutput.ReadToEndAsync();
+    var errTask=p.StandardError.BaseStream.CopyToAsync(Stream.Null);
+    var outTask=p.StandardOutput.BaseStream.CopyToAsync(Stream.Null);
     try{
      p.WaitForExit();errTask.Wait(2000);outTask.Wait(2000);
      token.ThrowIfCancellationRequested();

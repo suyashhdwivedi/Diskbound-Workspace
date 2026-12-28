@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -33,10 +33,15 @@ sealed class BookDesk : UserControl {
  double fontSize=16;
  int current=-1;
 
- public BookDesk(string file){
+ internal static Tuple<string,List<Chapter>> Prepare(string file){
   string title;
-  Chapters=ReadBook(file,out title);
-  BookTitle=title;
+  var chapters=ReadBook(file,out title);
+  return Tuple.Create(title,chapters);
+ }
+ public BookDesk(string file):this(Prepare(file)){}
+ internal BookDesk(Tuple<string,List<Chapter>> book){
+  Chapters=book.Item2;
+  BookTitle=book.Item1;
   if(Chapters.Count==0)throw new IOException("This EPUB contains no readable chapters.");
 
   SetResourceReference(BackgroundProperty,"Surface");
@@ -92,6 +97,7 @@ sealed class BookDesk : UserControl {
    if(clean.Length>0)doc.Blocks.Add(new Paragraph(new Run(clean)){Margin=new Thickness(0,0,0,10),LineHeight=fontSize*1.55});
   }
   reader.Document=doc;
+  if(IsLoaded)SurfaceFade.Show(reader,Equals(TryFindResource("Motion"),true),.78,155);
   status.Text=BookTitle+"  •  Chapter "+(index+1)+" of "+Chapters.Count+"  •  "+ch.Title+"  •  "+Math.Round(fontSize)+" pt";
  }
  void FindInBook(){
@@ -115,6 +121,8 @@ sealed class BookDesk : UserControl {
   var result=new List<Chapter>();
   bookTitle=Path.GetFileNameWithoutExtension(path);
   using(var z=ZipFile.OpenRead(path)){
+   FileSafety.Package(z);
+   int remainingText=16000000;
    var container=z.GetEntry("META-INF/container.xml");
    if(container==null)throw new IOException("Invalid EPUB: missing container.xml.");
    var cdoc=LoadXml(container);
@@ -141,8 +149,9 @@ sealed class BookDesk : UserControl {
     string full=ResolveZipPath(opfDir,href);
     var entry=z.GetEntry(full);
     if(entry==null)continue;
-    using(var sr=new StreamReader(entry.Open(),Encoding.UTF8)){
-     string html=sr.ReadToEnd();
+    if(n>2000)throw new IOException("Too many book chapters.");
+    using(var stream=entry.Open()){
+     string html=FileSafety.ReadChapter(stream,ref remainingText);
      string chTitle=ExtractTitle(html,"Chapter "+n);
      string body=HtmlToText(html);
      result.Add(new Chapter{Title=chTitle,Body=body});

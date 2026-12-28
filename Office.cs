@@ -24,23 +24,28 @@ static class Office {
   return string.Concat(item.Descendants().Where(e=>e.Name.LocalName=="t").Select(e=>e.Value));
  }
  public static List<Page> Open(string file){
-  var result=new List<Page>();
+  FileSafety.Limit(file,256L*1048576);
   using(var zip=ZipFile.OpenRead(file)){
-   if(zip.Entries.Sum(e=>e.Length)>256000000)throw new InvalidDataException("Office preview limit exceeded.");
+   FileSafety.OfficePackage(zip,Path.GetExtension(file).ToLowerInvariant());
+   return Pages(file,zip,Read);
+  }
+ }
+ internal static List<Page> Pages(string file,ZipArchive zip,Func<ZipArchiveEntry,XDocument> readPart){
+  var result=new List<Page>();
    string ext=Path.GetExtension(file).ToLowerInvariant();
    if(ext==".docx"){
-    var doc=Read(zip.GetEntry("word/document.xml"));
+    var doc=readPart(zip.GetEntry("word/document.xml"));
     Add(result,file,"Document",doc.Descendants().Where(e=>e.Name.LocalName=="p").Select(Text));
    }else if(ext==".pptx"){
     foreach(var slide in zip.Entries.Where(e=>Regex.IsMatch(e.FullName,@"^ppt/slides/slide\d+\.xml$")).OrderBy(e=>int.Parse(Regex.Match(e.Name,@"\d+").Value))){
-     Add(result,file,"Slide "+Regex.Match(slide.Name,@"\d+").Value,Read(slide).Descendants().Where(e=>e.Name.LocalName=="p").Select(Text));
+     Add(result,file,"Slide "+Regex.Match(slide.Name,@"\d+").Value,readPart(slide).Descendants().Where(e=>e.Name.LocalName=="p").Select(Text));
     }
    }else{
     var shared=zip.GetEntry("xl/sharedStrings.xml");
-    var strings=shared==null?new string[0]:Read(shared).Descendants().Where(e=>e.Name.LocalName=="si").Select(Text).ToArray();
+    var strings=shared==null?new string[0]:readPart(shared).Descendants().Where(e=>e.Name.LocalName=="si").Select(Text).ToArray();
     foreach(var sheet in zip.Entries.Where(e=>Regex.IsMatch(e.FullName,@"^xl/worksheets/sheet\d+\.xml$")).OrderBy(e=>int.Parse(Regex.Match(e.Name,@"\d+").Value))){
      var rows=new List<string>();
-     foreach(var row in Read(sheet).Descendants().Where(e=>e.Name.LocalName=="row")){
+     foreach(var row in readPart(sheet).Descendants().Where(e=>e.Name.LocalName=="row")){
       var cells=new List<string>();
       foreach(var cell in row.Elements().Where(e=>e.Name.LocalName=="c")){
        var value=cell.Elements().FirstOrDefault(e=>e.Name.LocalName=="v");
@@ -54,7 +59,6 @@ static class Office {
      Add(result,file,"Sheet "+Regex.Match(sheet.Name,@"\d+").Value,rows);
     }
    }
-  }
   if(result.Count==0)throw new InvalidDataException("No supported content found.");
   return result;
  }
