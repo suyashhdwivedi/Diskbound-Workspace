@@ -12,8 +12,8 @@ using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using System.Web.Script.Serialization;
 
-[assembly: System.Reflection.AssemblyVersion("0.1.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.1.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.2.0")]
 [assembly: System.Reflection.AssemblyTitle("Diskbound")]
 [assembly: System.Reflection.AssemblyProduct("Diskbound Workspace")]
 
@@ -61,6 +61,8 @@ partial class Studio {
   using(var file=typeof(Studio).Assembly.GetManifestResourceStream("Studio.xaml"))window=(Window)XamlReader.Load(file);
   using(var icon=typeof(Studio).Assembly.GetManifestResourceStream("Diskbound.ico"))
    window.Icon=System.Windows.Media.Imaging.BitmapFrame.Create(icon,System.Windows.Media.Imaging.BitmapCreateOptions.None,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+  using(var mark=typeof(Studio).Assembly.GetManifestResourceStream("Mark.xaml"))
+   Button("Home").Content=XamlReader.Load(mark);
   tabs=Find<ListBox>("Tabs");
   pages=Find<ListBox>("Pages");
   preview=Find<Image>("Preview");

@@ -15,8 +15,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("0.1.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.1.0")]
+[assembly: System.Reflection.AssemblyVersion("0.1.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.2.0")]
 [assembly: System.Reflection.AssemblyTitle("Diskbound Setup")]
 [assembly: System.Reflection.AssemblyProduct("Diskbound Workspace Installer")]
 
@@ -136,7 +136,7 @@ static class SetupApp {
    u.SetValue("Publisher","Diskbound Workspace (MIT License)");
    u.SetValue("DisplayIcon",exe+",0");
    u.SetValue("InstallLocation",installDir);
-   u.SetValue("DisplayVersion","0.1.1");
+   u.SetValue("DisplayVersion","0.1.2");
    u.SetValue("UninstallString","\""+uninstExe+"\" --uninstall");
    u.SetValue("NoModify",1,RegistryValueKind.DWord);
    u.SetValue("NoRepair",1,RegistryValueKind.DWord);
@@ -303,17 +303,17 @@ static class SetupApp {
  }
 
  sealed class InstallerWindow : Window {
-  readonly Color bg=Color.FromRgb(22,22,30);
-  readonly Color card=Color.FromRgb(30,31,42);
-  readonly Color border=Color.FromRgb(54,56,74);
-  readonly Color ink=Color.FromRgb(241,241,246);
-  readonly Color muted=Color.FromRgb(166,169,190);
-  readonly Color accent=Color.FromRgb(124,98,240);
+  readonly Color bg=Color.FromRgb(21,23,25);
+  readonly Color card=Color.FromRgb(34,37,40);
+  readonly Color border=Color.FromRgb(58,64,69);
+  readonly Color ink=Color.FromRgb(250,247,241);
+  readonly Color muted=Color.FromRgb(190,195,199);
+  readonly Color accent=Color.FromRgb(255,133,77);
   readonly Color okColor=Color.FromRgb(92,214,141);
   readonly Color warnColor=Color.FromRgb(245,182,76);
 
-  readonly Style primaryStyle=CreateButtonStyle("#7C62F0","#8E76F5","#FFFFFF","#3A3852","#A9A7BE","#7C62F0");
-  readonly Style secondaryStyle=CreateButtonStyle("#2C2E3E","#3A3D52","#F1F1F6","#242533","#80839B","#3E4158");
+  readonly Style primaryStyle=CreateButtonStyle("#FF854D","#FF9D69","#151719","#3A4045","#BEC3C7","#FF854D");
+  readonly Style secondaryStyle=CreateButtonStyle("#303539","#3A4045","#FAF7F1","#222528","#A2A8AD","#474F54");
 
   readonly TextBox pathBox=new TextBox();
   readonly CheckBox chkStart=new CheckBox{Content="Create Start menu shortcut",IsChecked=true};
@@ -355,7 +355,7 @@ static class SetupApp {
    DockPanel.SetDock(iconImg,Dock.Left);header.Children.Add(iconImg);
    var titleStack=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
    titleStack.Children.Add(new TextBlock{Text="Diskbound Workspace",FontSize=21,FontWeight=FontWeights.SemiBold,Foreground=new SolidColorBrush(ink)});
-   string modeTag=isFullSfx?"Standalone full installer  •  Windows x64 v0.1.1":"Offline desktop file editor, viewer & converter  •  Windows x64 v0.1.1";
+   string modeTag=isFullSfx?"Standalone full installer  •  Windows x64 v0.1.2":"Offline desktop file editor, viewer & converter  •  Windows x64 v0.1.2";
    titleStack.Children.Add(new TextBlock{Text=modeTag,FontSize=12,Foreground=new SolidColorBrush(muted),Margin=new Thickness(0,2,0,0)});
    header.Children.Add(titleStack);
    root.Children.Add(header);

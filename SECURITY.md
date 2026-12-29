@@ -1,11 +1,11 @@
 # Security Policy
 
 ## Security notes
-Diskbound Workspace `v0.1.1` processes files locally on Windows 10/11 x64:
+Diskbound Workspace `v0.1.2` processes files locally on Windows 10/11 x64:
 - Open only files you trust. The bundled document renderer (LibreOffice, macros disabled) is not a security sandbox.
 - Both `Diskbound-Setup.exe` and `Diskbound.exe` are currently unsigned; verify SHA-256 checksums against `SHA256SUMS.txt` on the GitHub Release page.
 - A matching hash alone cannot establish publisher identity. Keep Windows protections on.
-- Earlier installers could delete an entire custom install directory during uninstall. Move personal files out before using the old uninstaller. Version 0.1.1 limits removal to files matching its embedded inventory.
+- Installers before 0.1.1 could delete an entire custom install directory during uninstall. Move personal files out before using the old uninstaller. Version 0.1.1 limits removal to files matching its embedded inventory.
 - Clearing history does not erase Office recovery copies. Review them separately in Settings.
 - Archive extraction (`ZIP` / `CBZ`) blocks path traversal (`../`) and caps extraction size.
 - XML parsing in `Office`, `TextDesk`, `BookDesk`, and `Modern` disables DTD processing and external entity resolution.
@@ -15,7 +15,7 @@ Diskbound Workspace `v0.1.1` processes files locally on Windows 10/11 x64:
 - SVG previews reject drawings deeper than 128 levels or over 100,000 elements. Office conversion checks the size before copying. Legacy binary document header checks cannot validate internal structures.
 - Review the exported PDF for identifying information on other pages, in annotations and in metadata. The original and older exports remain on disk.
 
-## Handling files in 0.1.1
+## Handling files in 0.1.2
 
 - Setup checks the staged files against the embedded SHA-256 list before activation. Use a dedicated local directory. An upgrade keeps the previous folder beside the current installation with a .previous- suffix. Review the old folder for personal files before removing it. Avoid running its old uninstaller.
 - ZIP extraction checks the selected paths and conflict decisions before writing. It stages contents before replacing files and attempts rollback on errors. If recovery fails, check the destination for .diskbound-*.tmp.bak copies. Keep backups before replacing files.

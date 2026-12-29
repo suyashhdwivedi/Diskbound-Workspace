@@ -61,11 +61,11 @@ static class BlankOffice {
  }
  static string Theme(){
   string c="",fill="<a:solidFill><a:schemeClr val='phClr'/></a:solidFill>";
-  string[] colors={"111827","FFFFFF","273549","F4F6FB","5746B5","3273BA","D17B34","168681","AB4476","65707E","2155AA","714BA3"};
+  string[] colors={"151719","FFFFFF","30363B","F6F4EF","C54416","3273BA","D17B34","168681","AB4476","65707E","2155AA","8C341E"};
   int i=0;foreach(string key in "dk1 lt1 dk2 lt2 accent1 accent2 accent3 accent4 accent5 accent6 hlink folHlink".Split(' '))c+="<a:"+key+"><a:srgbClr val='"+colors[i++]+"'/></a:"+key+">";
   string fonts="",line="<a:ln w='12700'>"+fill+"</a:ln>",effect="<a:effectStyle><a:effectLst/></a:effectStyle>";
   foreach(string f in new[]{"majorFont","minorFont"})fonts+="<a:"+f+"><a:latin typeface='Calibri'/><a:ea typeface=''/><a:cs typeface=''/></a:"+f+">";
-  return "<a:theme "+drawing+" name='Diskbound'><a:themeElements><a:clrScheme name='Iris'>"+c+"</a:clrScheme><a:fontScheme name='Office'>"+fonts+"</a:fontScheme><a:fmtScheme name='Simple'><a:fillStyleLst>"+fill+fill+fill+"</a:fillStyleLst><a:lnStyleLst>"+line+line+line+"</a:lnStyleLst><a:effectStyleLst>"+effect+effect+effect+"</a:effectStyleLst><a:bgFillStyleLst>"+fill+fill+fill+"</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>";
+  return "<a:theme "+drawing+" name='Diskbound'><a:themeElements><a:clrScheme name='Cinder'>"+c+"</a:clrScheme><a:fontScheme name='Office'>"+fonts+"</a:fontScheme><a:fmtScheme name='Simple'><a:fillStyleLst>"+fill+fill+fill+"</a:fillStyleLst><a:lnStyleLst>"+line+line+line+"</a:lnStyleLst><a:effectStyleLst>"+effect+effect+effect+"</a:effectStyleLst><a:bgFillStyleLst>"+fill+fill+fill+"</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>";
  }
  public static void Create(string file,string type){
   if(File.Exists(file))throw new IOException("Choose an unused name for a new file. Use Save As to replace an existing file.");

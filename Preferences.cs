@@ -8,9 +8,9 @@ using System.Windows.Media.Animation;
 using Microsoft.Win32;
 
 partial class Studio {
- static readonly string[] Palettes={"Iris","Cobalt","Amber","Rose","Graphite"};
- static readonly string[] Dark={"#B8AEFF","#8AC6FF","#FFD08D","#FFACC4","#D6DAE2"};
- static readonly string[] Deep={"#5846BA","#185F9E","#894600","#A03056","#4B5363"};
+ static readonly string[] Palettes={"Cinder","Cobalt","Amber","Rose","Graphite"};
+ static readonly string[] Dark={"#FF854D","#8AC6FF","#FFD08D","#FFACC4","#D6DAE2"};
+ static readonly string[] Deep={"#AF3811","#185F9E","#894600","#A03056","#4B5363"};
  static readonly int[] Sizes={0,2560,1920,1280,960};
  static readonly string[] SizeNames={"No additional resizing","2560 px","1920 px","1280 px","960 px"};
  int palette,quality=78,sizeIndex=2;
@@ -45,8 +45,8 @@ partial class Studio {
  void Paint(bool transition){
   string[] keys={"Bar","Ink","Surface","Hover","Muted","Accent","AccentInk","Selected"};
   string[] colors=light?
-   new[]{"#FBFBFD","#202033","#E6E7ED","#E0E1EB","#505364",Deep[palette],"#FFFFFF",Deep[palette]}:
-   new[]{"#24242B","#F5F5FA","#18181E","#40404D","#C4C3CF",Dark[palette],"#141421",Deep[palette]};
+   new[]{"#FFFEFA","#1B1E20","#F1EFE9","#E5E2DB","#555B60",Deep[palette],"#FFFFFF",Deep[palette]}:
+   new[]{"#222528","#FAF7F1","#151719","#3A4045","#BEC3C7",Dark[palette],"#151719",Deep[palette]};
   for(int i=0;i<keys.Length;i++){
    var brush=(SolidColorBrush)window.Resources[keys[i]];
    bool replace=brush==null || brush.IsFrozen;

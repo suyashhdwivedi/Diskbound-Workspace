@@ -1,8 +1,24 @@
-# Diskbound Workspace v0.1.1 · Windows x64
+# Diskbound Workspace v0.1.2 · Windows x64
+
+Diskbound is a free, open-source Windows workspace for PDFs, documents, images and media. Work locally without an account, Microsoft Office or Adobe software.
+
+[**Download for Windows x64**](https://github.com/suyashhdwivedi/Diskbound-Workspace/releases/tag/v0.1.2) · [Watch the 17-second demo](https://diskbound.pages.dev/#demo) · [Format support](#format-coverage-and-gaps) · [Security](SECURITY.md)
+
+[![Diskbound on Windows showing a six-page portfolio reduced from 10.22 MB to 1.53 MB](Diskbound-demo.png)](https://diskbound.pages.dev/#demo)
+
+### A 2 MB upload limit and a 10 MB portfolio
+
+We opened a six-page image PDF, selected **Compress**, kept the defaults and saved a copy. The file went from **10.22 MB to 1.53 MB** at 78% JPEG quality and a 1920 px longest edge. All six pages stayed in the copy.
+
+Results vary. Compression turns pages into images, so keep the original for interactive forms, signatures, links and selectable text. OCR can add a searchable text layer.
+
+### Install and verify
 
 This preview is unsigned. Check the installer against SHA256SUMS.txt before opening it. A digest cannot verify the publisher. Keep Windows protections enabled.
 
 Run `Diskbound-Setup.exe` from the [Releases page](https://github.com/suyashhdwivedi/Diskbound-Workspace/releases) to install Diskbound Workspace (no ZIP extraction, console window, or admin password needed). The installer checks the Microsoft Visual C++ x64 runtime (`14.52.37025.0+`), installs into your local Programs folder, creates Start menu and Desktop shortcuts, and registers an uninstaller in Settings → Apps. It removes matching installed files and leaves modified files and DiskboundUninstall.exe in place. For source or portable builds, keep all `app/` files and subfolders together and launch `app/Diskbound.exe` directly (`Install.cmd` remains available as an optional script installer). Requires Windows 10/11 x64 and .NET Framework 4.8.
+
+### First steps
 
 Diskbound starts maximized within the monitor work area. Use the restore button for a floating window. The plus beside the tabs opens files (Ctrl+O). Right-click it, press Ctrl+N or choose a new document, workbook or presentation from Home. Choose an unused local filename. Ctrl+S saves to the current file. The arrow beside Save opens Save As. The built-in editors and PDF tools work without Microsoft Office or Adobe software.
 
@@ -12,7 +28,7 @@ The page panel starts closed. Press F4 or use the top-left button to toggle it. 
 
 Read text runs Windows OCR locally on the selected image or page. Find, Copy text and Export text (.txt) use OCR for scans and edited pages. Install a matching Windows OCR language for best results. Review the output for recognition errors. Export → Searchable PDF creates a flattened copy with a Windows OCR text layer for Western European text. Check recognition before relying on results.
 
-Each tab has a close button. Use the sun or moon to switch modes and the gear to choose Iris, Cobalt, Amber, Rose or Graphite. Animation respects Windows motion settings. Preferences are stored in the local Diskbound settings folder.
+Each tab has a close button. Use the sun or moon to switch modes and the gear to choose Cinder, Cobalt, Amber, Rose or Graphite. Animation respects Windows motion settings. Preferences are stored in the local Diskbound settings folder.
 
 Compress saves a JPEG for one image or a raster PDF for documents and multipage tabs. Choose quality and maximum edge length. PDF compression loses interactive content and original text. Optional OCR adds recognized text to the copy. A copy can be larger than the original, especially for vector documents.
 

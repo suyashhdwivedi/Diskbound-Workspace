@@ -73,7 +73,7 @@ try{
    $k=$fixture.OpenSubKey($path)
    if($k){try{return $k.GetValue($name)}finally{$k.Dispose()}}
  }
- if((Get-TestRegistration $cmd '') -ne ('"'+$exe+'" "%1"') -or (Get-TestRegistration $uninstall 'DisplayVersion') -ne '0.1.1'){throw 'Wrong registration'}
+ if((Get-TestRegistration $cmd '') -ne ('"'+$exe+'" "%1"') -or (Get-TestRegistration $uninstall 'DisplayVersion') -ne '0.1.2'){throw 'Wrong registration'}
  $key=$fixture.OpenSubKey("$appKey\SupportedTypes",$true)
  try{$key.SetValue('.personal','retain')}finally{$key.Dispose()}
  $null=$unregister.Invoke($null,@($fixture,$old,$exe))

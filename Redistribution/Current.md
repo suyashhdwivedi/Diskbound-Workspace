@@ -1,4 +1,4 @@
-# Diskbound Workspace 0.1.1 distribution notes
+# Diskbound Workspace 0.1.2 distribution notes
 
 Diskbound's original code is MIT licensed. Third-party licenses, patent considerations and publisher signing are independent. This inventory records packaging work and does not certify legal clearance.
 
